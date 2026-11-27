@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: palm-reader
+    runtime: node
+    rootDir: server
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false   # Render asks for this value when you set up the service; it is stored as a secret
+      - key: PALM_ACCESS_CODE
+        sync: false   # a code of your choice; the app asks for it once per phone

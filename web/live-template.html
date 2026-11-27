@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Palm</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Karla:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/*@@css*/
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.cam{position:relative;margin:16px auto 0;width:min(100%,420px);aspect-ratio:3/4;border-radius:20px;overflow:hidden;background:#000}
+.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam .frame{position:absolute;inset:6% 10%;border:2px dashed rgba(232,194,122,.7);border-radius:40px;pointer-events:none}
+.livebar{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;margin-top:10px;font-size:15px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px;vertical-align:middle}
+.shutter{width:76px;height:76px;border-radius:50%;border:5px solid var(--gold);background:#fff;cursor:pointer}
+.shutter:disabled{opacity:.5}
+.big{font-size:19px;text-align:center;margin-top:10px;min-height:1.6em}
+</style>
+</head>
+<body>
+<main class="band">
+  <nav class="steps" id="steps" hidden aria-label="Progress"></nav>
+
+  <section data-screen="home">
+    <h1>Read my palm</h1>
+    <p class="lede">Aim your camera at your palm and watch your lines light up: green when they're readable, red when they're not clear yet. Then get a reading of every line, down to the finest ones.</p>
+    <div class="choices">
+      <div><div class="label">Tradition</div><div class="seg" id="tradition"></div></div>
+      <div><div class="label">Which hand</div><div class="seg" id="hand"></div></div>
+      <div><div class="label">Reading style</div><div class="seg" id="speed"></div></div>
+    </div>
+    <div class="go"><button class="primary" id="start">Start scan</button></div>
+    <p class="status" id="homeStatus"></p>
+    <section class="history" id="history" hidden><h2>Past readings</h2><div id="historyList"></div></section>
+  </section>
+
+  <section data-screen="camera" hidden>
+    <h2 id="camTitle"></h2>
+    <p class="lede" id="camText"></p>
+    <div class="cam" id="cam">
+      <video id="video" playsinline muted autoplay></video>
+      <canvas id="overlay"></canvas>
+      <div class="frame" id="frame"></div>
+    </div>
+    <div class="livebar" id="livebar"></div>
+    <p class="big" id="liveMsg"></p>
+    <div class="actions"><button class="ghost" id="camBack">Back</button><button class="shutter" id="shoot" aria-label="Take photo"></button><button class="ghost" id="camSkip">Skip</button></div>
+  </section>
+
+  <section data-screen="reading" hidden>
+    <div class="stage has-photo" id="stage" aria-label="Your palm">
+      <img id="photo" alt="Your palm photo">
+      <svg id="lines" hidden aria-label="Detected palm lines"></svg>
+    </div>
+    <div class="viewbar"><button class="ghost" id="vLines" aria-pressed="true">Show detected lines</button></div>
+    <p class="status" id="status" role="status"></p>
+    <section id="result" hidden aria-live="polite"></section>
+    <div class="actions"><button class="primary" id="again" hidden>New reading</button></div>
+  </section>
+
+  <p class="disclaimer">For entertainment only. Palm readings are not predictions and are not medical, financial or life advice. Your photos are used only for the reading and are not stored.</p>
+</main>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const TRADITIONS = [["western","Western"],["indian","Indian"],["chinese","Chinese"]];
+const HANDS = [["dominant","Writing hand"],["non_dominant","Other hand"]];
+const SPEEDS = [["fast","Fast"],["deep","Deep (slower)"]];
+const TRAD_LABEL = {western:"Western",indian:"Indian (Samudrika)",chinese:"Chinese (shou xiang)"};
+const VIS = {clear:"Clear",faint:"Faint",not_visible:"Not visible"};
+const LOADING = ["Tracing your heart line…","Following the fine lines…","Looking for stars and crosses…","Weighing the mounts…","Writing your reading…"];
+let settings = {tradition: "western", hand: "dominant", speed: "fast", ...store.get("palm.settings", {})};
+let history = store.get("palm.history", []);
+
+/*@@seg*/
+seg($("tradition"), TRADITIONS, "tradition");
+seg($("hand"), HANDS, "hand");
+seg($("speed"), SPEEDS, "speed");
+
+/*@@enhance*/
+/*@@sharp*/
+
+// ---- Live line detection on the camera feed (runs on the phone, no AI) ----
+// Creases are pixels darker than their surroundings; each main line's usual area is then
+// checked for a continuous crease. Green = readable, red = not clear yet.
+function creases(ctx, w, h) {
+  const d = ctx.getImageData(0, 0, w, h).data, g = new Float32Array(w * h), v = new Float32Array(w * h);
+  let sum = 0;
+  for (let i = 0; i < w * h; i++) { g[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11; sum += g[i]; }
+  const S = new Float64Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += g[y * w + x]; S[(y + 1) * (w + 1) + x + 1] = S[y * (w + 1) + x + 1] + row; } }
+  const boxMean = (x, y, r) => {
+    const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
+    return (S[y1 * (w + 1) + x1] - S[y0 * (w + 1) + x1] - S[y1 * (w + 1) + x0] + S[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+  };
+  const rad = Math.max(4, Math.round(Math.max(w, h) / 90));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) v[y * w + x] = Math.max(0, Math.min(1, (boxMean(x, y, rad) - boxMean(x, y, 1) - 4) / 22));
+  return {w, h, g, v, brightness: sum / (w * h), sharp: sharpness(ctx, w, h)};
+}
+/*@@zones*/
+const GREEN = [61, 220, 132], RED = [255, 77, 77];
+function tipFor(m) {
+  if (m.brightness < 70) return "Too dark: move toward a window or more light.";
+  if (m.brightness > 215) return "Too bright: try softer light from the side.";
+  if (m.sharp < 40) return "Blurry: hold still and tap the screen to focus.";
+  return "";
+}
+
+// ---- Steps ----
+const REGIONS = [
+  ["Upper palm", "heart line, finger mounts"],
+  ["Centre", "head and fate lines"],
+  ["Thumb base", "life line, Venus mount"],
+  ["Outer edge", "relationship lines, Luna"],
+  ["Wrist", "bracelets"],
+];
+const STEPS = [{kind: "palm"}, ...REGIONS.map((r, i) => ({kind: "closeup", i})), {kind: "scan"}];
+let step = 0, palm = null, closeups = [], sweep = [], stream = null, loop = 0, scanning = false;
+
+function go(screen) {
+  for (const el of document.querySelectorAll("[data-screen]")) el.hidden = el.dataset.screen !== screen;
+  const on = screen === "camera" ? step : screen === "reading" ? STEPS.length : -1;
+  $("steps").hidden = on < 0;
+  $("steps").innerHTML = STEPS.map((_, k) => `<span class="${k <= on ? "on" : ""}"></span>`).join("");
+  if (screen !== "camera") stopCamera();
+  window.scrollTo({top: 0});
+}
+
+async function startCamera() {
+  if (stream) return true;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: "environment"}, width: {ideal: 3840}, height: {ideal: 2160}}, audio: false});
+  } catch {
+    $("liveMsg").textContent = "Camera access was blocked. Allow the camera for this site in your browser settings, then try again.";
+    return false;
+  }
+  $("video").srcObject = stream;
+  await $("video").play().catch(() => {});
+  return true;
+}
+function stopCamera() {
+  cancelAnimationFrame(loop); loop = 0;
+  stream?.getTracks().forEach((t) => t.stop()); stream = null;
+}
+
+async function showStep(i) {
+  step = i;
+  if (i >= STEPS.length) { read(); return; }
+  const s = STEPS[i];
+  if (s.kind === "palm") { $("camTitle").textContent = "Whole palm"; $("camText").textContent = "Hand flat, fingers together, filling the dashed frame. Wait for green lines, then tap the button."; }
+  else if (s.kind === "closeup") { const [n, w] = REGIONS[s.i]; $("camTitle").textContent = `Close-up ${s.i + 1} of ${REGIONS.length}: ${n}`; $("camText").textContent = `Hold the phone about 10 cm away so the ${w} fill the screen.`; }
+  else { $("camTitle").textContent = "360 hand scan"; $("camText").textContent = "Tap the button, then slowly turn your hand all the way round for 8 seconds: palm, little-finger edge, back, thumb side."; }
+  $("camSkip").hidden = s.kind === "palm";
+  $("frame").hidden = s.kind !== "palm";
+  $("livebar").innerHTML = ""; $("liveMsg").textContent = "";
+  go("camera");
+  if (await startCamera()) tick();
+}
+
+// The live overlay: about 8 times a second, analyse a small copy of the camera frame.
+const small = document.createElement("canvas"), sctx = small.getContext("2d", {willReadFrequently: true});
+let last = 0;
+function tick(t = 0) {
+  loop = requestAnimationFrame(tick);
+  const vid = $("video");
+  if (scanning || !vid.videoWidth || t - last < 120) return;
+  last = t;
+  const s = STEPS[step];
+  // match the on-screen crop (object-fit: cover into a 3:4 box)
+  const box = $("cam").getBoundingClientRect(), ar = box.width / box.height, vr = vid.videoWidth / vid.videoHeight;
+  let sw = vid.videoWidth, sh = vid.videoHeight;
+  if (vr > ar) sw = sh * ar; else sh = sw / ar;
+  const sx = (vid.videoWidth - sw) / 2, sy = (vid.videoHeight - sh) / 2;
+  small.width = 300; small.height = Math.round(300 / ar);
+  sctx.drawImage(vid, sx, sy, sw, sh, 0, 0, small.width, small.height);
+  if (s.kind === "scan") { $("liveMsg").textContent = "Ready when you are."; clearOverlay(); return; }
+  const m = creases(sctx, small.width, small.height), tip = tipFor(m);
+  let colorAt, okCount = 0;
+  if (s.kind === "palm") {
+    const score = (mirror) => ZONES.map((z) => coverage(m, zoneBox(z, m, mirror), z[5]));
+    const a = score(false), b = score(true), mirror = b.reduce((x, y) => x + y) > a.reduce((x, y) => x + y);
+    const ok = (mirror ? b : a).map((c) => c >= 0.6 && !tip), boxes = ZONES.map((z) => zoneBox(z, m, mirror));
+    okCount = ok.filter(Boolean).length;
+    colorAt = (x, y) => { const k = boxes.findIndex(([x0, x1, y0, y1]) => x >= x0 && x < x1 && y >= y0 && y < y1); return k < 0 ? null : ok[k] ? GREEN : RED; };
+    $("livebar").innerHTML = ZONES.map((z, i) => `<span><i class="dot" style="background:${ok[i] ? "#3ddc84" : "#ff4d4d"}"></i>${z[0]}</span>`).join("");
+    $("liveMsg").textContent = tip || (okCount === ZONES.length ? "All main lines readable. Take the photo!" : `${okCount} of ${ZONES.length} lines readable. Flatten your hand or angle the light.` + (okCount === 3 && !ok[3] ? " (A missing fate line is normal.)" : ""));
+  } else {
+    let strong = 0; for (let i = 0; i < m.v.length; i++) if (m.v[i] > 0.5) strong++;
+    const ok = !tip && strong / m.v.length > 0.02;
+    colorAt = () => (ok ? GREEN : RED);
+    $("liveMsg").textContent = tip || (ok ? "Fine lines readable. Take the photo!" : "Not clear yet: move a little closer or angle the light.");
+  }
+  drawOverlay(m, colorAt);
+}
+const over = $("overlay");
+function clearOverlay() { over.getContext("2d").clearRect(0, 0, over.width, over.height); }
+function drawOverlay(m, colorAt) {
+  over.width = m.w; over.height = m.h;
+  const ctx = over.getContext("2d"), img = ctx.createImageData(m.w, m.h), d = img.data;
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+    const i = y * m.w + x, v = m.v[i];
+    if (v < 0.35) continue;
+    const c = colorAt(x, y); if (!c) continue;
+    d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = Math.min(255, v * 300);
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+// Full-resolution still from the camera, cropped like the screen, then line-enhanced.
+function grab(max) {
+  const vid = $("video"), box = $("cam").getBoundingClientRect(), ar = box.width / box.height, vr = vid.videoWidth / vid.videoHeight;
+  let sw = vid.videoWidth, sh = vid.videoHeight;
+  if (vr > ar) sw = sh * ar; else sh = sw / ar;
+  const scale = Math.min(1, max / Math.max(sw, sh)), c = document.createElement("canvas");
+  c.width = Math.round(sw * scale); c.height = Math.round(sh * scale);
+  const ctx = c.getContext("2d", {willReadFrequently: true});
+  ctx.drawImage(vid, (vid.videoWidth - sw) / 2, (vid.videoHeight - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+  return {ctx, c};
+}
+const toBlob = (c) => new Promise((r) => c.toBlob(r, "image/jpeg", 0.92));
+
+$("shoot").onclick = async () => {
+  const s = STEPS[step], vid = $("video");
+  if (!vid.videoWidth) return;
+  $("shoot").disabled = true;
+  try {
+    if (s.kind === "scan") {
+      scanning = true; sweep = [];
+      const t0 = Date.now();
+      while (Date.now() - t0 < 8000) {
+        const sec = Math.floor((Date.now() - t0) / 2000);
+        $("liveMsg").textContent = ["Show your palm…", "Turn to the little-finger edge…", "Keep turning to the back…", "Now the thumb side…"][sec] || "";
+        const {c} = grab(1200); sweep.push(await toBlob(c));
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      scanning = false;
+      showStep(step + 1);
+    } else {
+      const {ctx, c} = grab(2000);
+      enhance(ctx, c.width, c.height);
+      const blob = await toBlob(c);
+      if (s.kind === "palm") { palm = blob; closeups = []; sweep = []; }
+      else closeups[s.i] = blob;
+      showStep(step + 1);
+    }
+  } finally { $("shoot").disabled = false; scanning = false; }
+};
+$("camSkip").onclick = () => showStep(step + 1);
+$("camBack").onclick = () => (step === 0 ? go("home") : showStep(step - 1));
+$("start").onclick = () => {
+  if (!navigator.mediaDevices?.getUserMedia) { $("homeStatus").textContent = "This browser can't show a live camera. Open this page in Safari or Chrome."; return; }
+  showStep(0);
+};
+$("again").onclick = () => go("home");
+
+// ---- Reading (server does the AI part) ----
+/*@@render*/
+/*@@drawlines*/
+$("vLines").onclick = () => { const on = $("vLines").getAttribute("aria-pressed") !== "true"; $("vLines").setAttribute("aria-pressed", String(on)); $("lines").hidden = !on || !$("lines").innerHTML; };
+
+async function read() {
+  go("reading");
+  $("result").hidden = true; $("again").hidden = true; $("stage").hidden = false;
+  $("photo").src = URL.createObjectURL(palm);
+  await new Promise((r) => ($("photo").complete ? r() : ($("photo").onload = r)));
+  $("stage").style.aspectRatio = `${$("photo").naturalWidth} / ${$("photo").naturalHeight}`;
+  let i = 0; $("status").classList.remove("error"); $("status").textContent = LOADING[0];
+  const ticker = setInterval(() => ($("status").textContent = LOADING[++i % LOADING.length]), 4000);
+  const body = new FormData();
+  body.append("tradition", settings.tradition);
+  body.append("handRole", settings.hand);
+  body.append("speed", settings.speed);
+  body.append("photo", palm, "palm.jpg");
+  closeups.forEach((b, k) => b && body.append("closeup", b, `${REGIONS[k][0]} (${REGIONS[k][1]})`));
+  sweep.forEach((b, k) => body.append("sweep", b, `sweep-${k}.jpg`));
+  try {
+    const res = await fetch("/reading", {method: "POST", body});
+    const r = await res.json().catch(() => null);
+    if (!res.ok || !r) throw new Error(r?.error || "Something went wrong. Please try again.");
+    if (r.is_readable_palm === false) throw new Error("Let's try another photo. " + (r.retake_advice || ""));
+    $("status").textContent = "";
+    history = [{at: new Date().toISOString(), tradition: settings.tradition, r}, ...history].slice(0, 20);
+    store.set("palm.history", history);
+    render(r); renderHistory();
+  } catch (e) {
+    $("status").textContent = e.message; $("status").classList.add("error");
+  } finally {
+    clearInterval(ticker); $("again").hidden = false;
+  }
+}
+function renderHistory() {
+  $("history").hidden = history.length === 0;
+  $("historyList").innerHTML = history.map((h, i) => `<button type="button" data-i="${i}"><small>${esc(new Date(h.at).toLocaleString())} · ${esc(TRAD_LABEL[h.tradition] || "")}</small>${esc(String(h.r?.summary || "").slice(0, 120))}…</button>`).join("");
+}
+$("historyList").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const h = history[Number(b.dataset.i)];
+  go("reading"); $("stage").hidden = true; $("again").hidden = false; $("status").textContent = "";
+  render({...h.r, major_lines: list(h.r.major_lines).map(({path, ...l}) => l), minor_lines: list(h.r.minor_lines).map(({path, ...l}) => l)});
+};
+renderHistory();
+}
+</script>
+</body>
+</html>

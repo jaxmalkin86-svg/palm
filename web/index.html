@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palm reading test</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Karla:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a palm reader's parlour at night: quiet, warm, a little ceremonial.
+   IDEA: the page behaves like a reader's card laid on velvet: the palm chart first, then the reading dealt out line by line.
+   PICTURE: a gold-line drawing of an open palm with the major and fine lines traced; it becomes your photo once taken.
+   COLOUR and TYPE: deep plum ground, gold lines, rose accent; Cormorant Garamond titles, Karla text.
+   LAYOUT: one column on phones: title, palm picture, choices, button; reading cards below. */
+:root{color-scheme:light dark;--bg:light-dark(#f6efe4,#1a1230);--card:light-dark(#fffaf2,#251a42);--line:light-dark(#e0d2bb,#3a2b63);--ink:light-dark(#2a1d3d,#f3ecff);--muted:light-dark(#6c5a80,#b7a9d6);--gold:light-dark(#9a6a12,#e8c27a);--rose:light-dark(#b3416a,#ff9bb8);--btn-ink:light-dark(#fffaf2,#1a1230)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Karla,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:760px;margin:0 auto}
+h1,h2,h3{font-family:"Cormorant Garamond",Georgia,serif;margin:0;line-height:1.05;text-wrap:balance;color:var(--gold)}
+h1{font-size:clamp(36px,8vw,52px)}h2{font-size:30px;margin:28px 0 12px}h3{font-size:21px}
+p{margin:0}
+.lede{color:var(--muted);margin-top:8px;max-width:60ch}
+.stage{position:relative;margin:20px auto 0;width:min(100%,340px);aspect-ratio:3/4;border-radius:28px;background:radial-gradient(120% 90% at 50% 30%,color-mix(in oklab,var(--gold) 14%,var(--card)),var(--card));border:1px solid var(--line);overflow:hidden}
+.stage svg,.stage img{position:absolute;inset:0;width:100%;height:100%}
+.stage img,.stage canvas{object-fit:fill;position:absolute;inset:0;width:100%;height:100%}
+.stage.has-photo{border-radius:18px}
+#lines text{font:600 22px Karla,sans-serif;paint-order:stroke;stroke:rgba(20,12,40,.85);stroke-width:6px}
+.viewbar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
+.viewbar button[aria-pressed=true]{background:var(--gold);color:var(--btn-ink)}
+.legend{display:flex;gap:16px;justify-content:center;margin-top:10px;font-size:14px;color:var(--muted)}
+.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-inline-end:6px;vertical-align:middle}
+.lineok{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.lineok b{font-weight:700}.ok{color:#2fbf71}.no{color:#ff4d4d}
+#checkCanvas{position:absolute;inset:0;width:100%;height:100%}
+.steps{display:flex;gap:6px;justify-content:center;margin-bottom:18px}
+.steps span{width:28px;height:6px;border-radius:3px;background:var(--line)}
+.steps span.on{background:var(--gold)}
+section[data-screen]>.lede{margin-bottom:4px}
+.stage #cuPreview{object-fit:cover}
+.regions{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.regions button{min-height:56px;text-align:start;padding:8px 12px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:500 14px/1.3 Karla,sans-serif;cursor:pointer}
+.regions button small{display:block;color:var(--muted);font-weight:400}
+.regions button.done{border-color:var(--gold)}
+.regions button.done::after{content:" ✓";color:var(--gold)}
+.stage .trace{stroke-dasharray:600;stroke-dashoffset:600;animation:draw 3s ease forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.stage .trace{animation:none;stroke-dashoffset:0}}
+.choices{display:grid;gap:14px;margin-top:22px}
+.label{font-size:14px;color:var(--muted);margin-bottom:6px}
+.seg{display:flex;border:1px solid var(--line);border-radius:24px;overflow:hidden}
+.seg button{flex:1;min-height:44px;border:0;background:var(--card);color:var(--ink);font:500 15px Karla,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--gold);color:var(--btn-ink);font-weight:700}
+.go{display:flex;justify-content:center;margin-top:24px}
+.primary{min-height:52px;padding:0 36px;border-radius:30px;border:0;background:var(--gold);color:var(--btn-ink);font:700 18px Karla,sans-serif;cursor:pointer}
+.primary:disabled{opacity:.55}
+.ghost{min-height:44px;padding:0 18px;border-radius:24px;border:1px solid var(--line);background:transparent;color:var(--gold);font:500 15px Karla,sans-serif;cursor:pointer}
+button:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
+.tips{margin:18px 0 0;padding:14px 16px;border-radius:16px;background:var(--card);border:1px solid var(--line);font-size:15px}
+.tips li{margin:2px 0}
+.status{text-align:center;margin-top:16px;color:var(--muted);min-height:1.5em}
+.error{color:var(--rose)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px;display:grid;gap:6px}
+.card.summary{border-color:var(--gold);font-size:17px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.badge{font-size:13px;border:1px solid var(--gold);color:var(--gold);border-radius:12px;padding:1px 9px;white-space:nowrap}
+.badge.dim{border-color:var(--line);color:var(--muted)}
+.obs{color:var(--muted);font-style:italic;font-size:15px}
+.disclaimer{color:var(--muted);font-size:13px;text-align:center;margin-top:24px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:20px}
+.history button{width:100%;text-align:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px;color:var(--ink);font:15px Karla,sans-serif;cursor:pointer}
+.history small{display:block;color:var(--muted)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="band">
+  <nav class="steps" id="steps" hidden aria-label="Progress"></nav>
+
+  <section data-screen="home">
+    <h1>Read my palm</h1>
+    <p class="lede">A guided scan of your hand, down to the finest lines, then a reading with every line it found drawn on your photo.</p>
+    <div class="stage" aria-hidden="true"><svg viewBox="0 0 300 400" aria-hidden="true" id="art">
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="color:var(--gold)">
+        <path stroke-width="2.5" opacity=".85" d="M95 380 C80 320 70 290 62 250 C55 215 40 190 30 160 C24 140 40 132 52 146 C64 162 74 182 84 200 L86 110 C86 92 108 92 108 110 L112 190 L118 70 C118 52 142 52 142 70 L144 186 L156 80 C158 62 182 64 180 82 L176 192 L196 118 C200 102 222 106 218 124 L204 230 C200 270 210 300 208 330 C206 356 200 370 196 380"/>
+        <path class="trace" stroke-width="2" d="M205 215 C175 200 140 205 112 222"/>
+        <path class="trace" stroke-width="2" d="M88 232 C120 240 160 252 196 262"/>
+        <path class="trace" stroke-width="2" d="M90 236 C90 270 98 310 122 360"/>
+        <path class="trace" stroke-width="1.6" d="M150 362 C148 320 150 280 146 222"/>
+        <path class="trace" stroke-width="1" opacity=".75" d="M176 340 C176 300 178 260 172 216"/>
+        <path class="trace" stroke-width="1" opacity=".75" d="M190 196 C186 202 150 206 134 200"/>
+        <path class="trace" stroke-width=".8" opacity=".6" d="M204 300 l-10 2 M204 312 l-12 2 M206 324 l-10 1"/>
+      </g>
+    </svg></div>
+    <div class="choices">
+      <div><div class="label">Tradition</div><div class="seg" id="tradition"></div></div>
+      <div><div class="label">Which hand</div><div class="seg" id="hand"></div></div>
+      <div><div class="label">Reading style</div><div class="seg" id="speed"></div></div>
+    </div>
+    <div class="go"><button class="primary" id="start">Start scan</button></div>
+    <p class="status" id="homeStatus"></p>
+    <section class="history" id="history" hidden><h2>Past readings</h2><div id="historyList"></div></section>
+  </section>
+
+  <section data-screen="palm" hidden>
+    <h2>Whole palm</h2>
+    <p class="lede">Open your hand flat with fingers together, in bright even light. Fill the frame with your palm and hold still.</p>
+    <div class="stage" aria-hidden="true"><svg viewBox="0 0 300 400"><g fill="none" stroke="currentColor" style="color:var(--gold)"><path stroke-width="2.5" opacity=".85" d="M95 380 C80 320 70 290 62 250 C55 215 40 190 30 160 C24 140 40 132 52 146 C64 162 74 182 84 200 L86 110 C86 92 108 92 108 110 L112 190 L118 70 C118 52 142 52 142 70 L144 186 L156 80 C158 62 182 64 180 82 L176 192 L196 118 C200 102 222 106 218 124 L204 230 C200 270 210 300 208 330 C206 356 200 370 196 380"/><rect x="40" y="40" width="220" height="345" rx="30" stroke-dasharray="8 8" stroke-width="2" opacity=".7"/></g></svg></div>
+    <div class="actions"><button class="primary" id="take">Take palm photo</button></div>
+    <div class="actions"><button class="ghost" data-go="home">Back</button></div>
+  </section>
+
+  <section data-screen="check" hidden>
+    <h2 id="checkTitle">Checking your lines…</h2>
+    <p class="lede" id="checkMsg"></p>
+    <div class="stage has-photo" id="checkStage"><canvas id="checkCanvas"></canvas></div>
+    <div class="legend"><span><i style="background:#3ddc84"></i>Readable</span><span><i style="background:#ff4d4d"></i>Not readable yet</span></div>
+    <div id="checkList"></div>
+    <div class="actions"><button class="primary" id="checkUse">Use this photo</button><button class="ghost" id="checkRetake">Retake</button></div>
+  </section>
+
+  <section data-screen="closeup" hidden>
+    <h2 id="cuTitle"></h2>
+    <p class="lede" id="cuText"></p>
+    <div class="stage" aria-hidden="true"><svg viewBox="0 0 300 400"><g fill="none" stroke="currentColor" style="color:var(--gold)"><path stroke-width="2.5" opacity=".85" d="M95 380 C80 320 70 290 62 250 C55 215 40 190 30 160 C24 140 40 132 52 146 C64 162 74 182 84 200 L86 110 C86 92 108 92 108 110 L112 190 L118 70 C118 52 142 52 142 70 L144 186 L156 80 C158 62 182 64 180 82 L176 192 L196 118 C200 102 222 106 218 124 L204 230 C200 270 210 300 208 330 C206 356 200 370 196 380"/></g><ellipse id="cuSpot" fill="var(--rose)" fill-opacity=".28" stroke="var(--rose)" stroke-width="2"/></svg><img id="cuPreview" alt="" hidden></div>
+    <p class="obs" style="text-align:center;margin-top:10px">Hold the phone about 10 cm away and tap the screen to focus before you shoot.</p>
+    <div class="actions"><button class="primary" id="cuTake">Take close-up</button></div>
+    <div class="actions"><button class="ghost" id="cuBack">Back</button><button class="ghost" id="cuSkip">Skip</button></div>
+  </section>
+
+  <section data-screen="scan" hidden>
+    <h2>360 hand scan</h2>
+    <p class="lede">Record about 8 seconds while you slowly turn your hand all the way round: palm, little-finger edge, back, then thumb side. Hold it about 30 cm from the camera.</p>
+    <div class="stage" aria-hidden="true"><svg viewBox="0 0 300 400"><g fill="none" stroke="currentColor" style="color:var(--gold)"><path stroke-width="2.5" opacity=".85" d="M95 380 C80 320 70 290 62 250 C55 215 40 190 30 160 C24 140 40 132 52 146 C64 162 74 182 84 200 L86 110 C86 92 108 92 108 110 L112 190 L118 70 C118 52 142 52 142 70 L144 186 L156 80 C158 62 182 64 180 82 L176 192 L196 118 C200 102 222 106 218 124 L204 230 C200 270 210 300 208 330 C206 356 200 370 196 380"/><path d="M40 150 A120 40 0 1 0 260 150" stroke="var(--rose)" stroke-width="3" marker-end="url(#arrow)"/></g><defs><marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--rose)"/></marker></defs></svg></div>
+    <div class="actions"><button class="primary" id="record">Record hand scan</button></div>
+    <div class="actions"><button class="ghost" id="scanBack">Back</button><button class="ghost" id="skip">Skip, read now</button></div>
+    <p class="obs" style="text-align:center;margin-top:10px">Each extra photo adds a few seconds to the reading.</p>
+  </section>
+
+  <section data-screen="reading" hidden>
+    <div class="stage" id="stage" aria-label="Your palm">
+      <img id="photo" alt="Your palm photo">
+      <canvas id="creases" hidden></canvas>
+      <svg id="lines" hidden aria-label="Detected palm lines"></svg>
+    </div>
+    <div class="viewbar" id="viewbar">
+      <button class="ghost" id="vLines" aria-pressed="true">Detected lines</button>
+      <button class="ghost" id="vCreases" aria-pressed="false">Show creases</button>
+    </div>
+    <p class="status" id="status" role="status"></p>
+    <div class="actions" id="runActions" hidden><button class="ghost" id="stop">Stop</button></div>
+    <section id="result" hidden aria-live="polite"></section>
+    <div class="actions"><button class="primary" id="again" hidden>New reading</button></div>
+  </section>
+
+  <input type="file" id="file" accept="image/*" capture="environment" hidden>
+  <input type="file" id="closeup" accept="image/*" capture="environment" hidden>
+  <input type="file" id="video" accept="video/*" capture="environment" hidden>
+  <p class="disclaimer">For entertainment only. Palm readings are not predictions and are not medical, financial or life advice. Your photos are used only for the reading and are not saved.</p>
+</main>
+<script>
+{
+const REFERENCE = "# Palmistry reference (compiled from Cheiro, Benham, d'Arpentigny, Dale and Samudrika sources)\n\nTables below are flattened; cells are separated by line breaks.\n\nEngine rules that every classic author agrees on\nRead both hands. Benham: the non-dominant hand shows \"the naturally designed map\" of a life and the dominant hand shows \"how the subject has altered it.\" Indian and Chinese texts instead assign hands by sex (see Where traditions disagree).\nJudge lines relative to the hand. Benham warns to \"first learn to observe whether the lines are in proportion to the hand\": a deep line on a large hand is normal; a thin line on a large hand is read as weak.\nQuality beats presence. A clear, even, well-coloured line is read as strong; chained, broken, islanded or frayed sections are read as weak periods.\nNo single sign decides a reading. Classic authors always weigh a mark against hand type, the mount under it and the line it sits on.\nLines change over time. Even the 1895 Indian Palmistry says a reader can reliably look only about a year ahead.\nThe traditions covered\nTradition\nKey sources\nCharacter\nWestern (modern)\nCheiro, Palmistry for All (1916) and Language of the Hand (1894); W. G. Benham, The Laws of Scientific Hand Reading (1900); d'Arpentigny, La Chirognomie (1839)\nLines, mounts named after planets, seven hand types. This is what most apps and modern books use.\nIndian (Hasta Samudrika Shastra)\nSamudrika-tilaka (12th c.), Samudrika-chintamani (c. 1700); Dale, Indian Palmistry (1895); K. C. Sen, Hast Samudrika Shastra (1965)\nPart of the wider science of body marks. Emphasises symbolic marks (fish, lotus, conch, trident) and ties readings to astrology.\nChinese (shou xiang, \u624b\u76f8)\nPart of Ming-era physiognomy alongside face reading (Shenxiang Quanbian)\nThree main lines named Heaven, Human and Earth; palm divided into eight trigram palaces; hand shape read by five elements.\nHand shapes and fingers\nThe modern app standard is the four-element system (palm shape + finger length), which is a 20th-century simplification of Cheiro's seven types; the engine can detect it from two ratios: palm length vs width, and middle-finger length vs palm length.\nFour-element system (modern Western)\nType\nDetection cue\nTraditional meaning\nEarth\nSquare palm, short fingers, thick skin, few lines\nPractical, steady, reliable, hands-on\nAir\nSquare palm, long fingers, clear lines\nIntellectual, communicative, curious, restless\nWater\nLong narrow palm, long fingers, many fine lines\nSensitive, emotional, intuitive, creative\nFire\nLong palm, short fingers, strong lines\nEnergetic, impulsive, enthusiastic, a leader\nCheiro's seven types (from Palmistry for All): Elementary (heavy, coarse, few lines: physical, simple needs), Square or Useful (practical, orderly), Spatulate (fingertips widen: active, inventive, independent), Philosophic (knotty joints: analytical, reflective), Conic or Artistic (tapering: impulsive, aesthetic), Psychic or Idealistic (long, slender, pointed: dreamy, idealistic), and Mixed (features of several). Cheiro reads the Head line against the type: a sloping Head line on a Square hand means more imagination than the hand suggests.\nFingers\nFeature\nDetection cue\nTraditional meaning\nJupiter (index) long\nIndex reaches past middle of the top phalange of the middle finger\nAmbition, leadership, pride\nJupiter (index) short\nIndex well below ring finger\nAvoids responsibility, lower confidence\nSaturn (middle) long\nDominates the hand\nSerious, cautious, solitary\nApollo (ring) longer than index\nCommon, especially in men\nCreative, risk-taking, likes recognition\nMercury (little) long\nReaches the top crease of the ring finger\nArticulate, persuasive, good in business\nMercury low-set\nBase sits well below the other fingers\nStruggles with self-expression or confidence\nThumb large / high-set\nLong, angled far from the palm\nWillpower, independence, generosity\nThumb top phalange long\nNail section longer than second section\nWill dominates logic\nThumb second phalange long\nMiddle section longer\nLogic dominates will\nSmooth joints\nNo visible knots\nActs on intuition and impulse\nKnotted joints\nBulging knuckles\nAnalytical, methodical\nWide gaps between fingers\nHand held open naturally\nIndependent, unconventional\nFingertips: pointed (idealistic), conic (artistic, impulsive), square (orderly), spatulate (active, original). These come from d'Arpentigny's 1839 system, which Cheiro adopted.\nFingerprints (Chinese and some modern Western readers): whorls (dou, \u6597) are read as determined and self-reliant; loops (ji, \u7b95) as adaptable and easy-going; arches as practical and reserved. These patterns are the same ones scientists study in dermatoglyphics.\nMajor lines\nFour lines are \"major\" in every Western source: Life, Head and Heart (present on almost all hands) plus Fate (absent on many). Chinese palmistry calls the first three Earth, Human and Heaven lines.\nLife line (Chinese: Earth line, \u5730\u7eb9). Curves around the base of the thumb from the edge of the palm between thumb and index.\nVariation\nTraditional meaning\nLong, deep, even\nVitality, robust constitution, stamina\nWide arc out into the palm\nEnergy, enthusiasm, warmth\nHugging the thumb\nCaution, lower energy, reserved\nFaint or thin\nLess physical stamina, easily drained\nChained\nPeriods of weaker health or scattered energy\nBreak\nA major change of direction in life (not death; see note)\nDouble / sister line (Line of Mars)\nExtra protection and resilience. Benham and Dale both say it strengthens the Life line\nJoined to Head line at start\nCareful, family-influenced early life\nSeparate from Head line at start\nIndependent, adventurous early on\nNote: length does not mean lifespan, even in classic sources, and two autopsy studies disagree on it (see science). The engine should never say a short or broken Life line predicts illness or death.\nHead line (Chinese: Human line, \u4eba\u7eb9). Runs across the middle of the palm.\nVariation\nTraditional meaning\nStraight, long\nLogical, practical, focused\nSloping toward the Mount of Luna\nImaginative, creative\nSteeply sloping\nVery imaginative, prone to low moods (Cheiro)\nShort\nDecisive, prefers action over long analysis\nLong (to the edge)\nThorough, broad interests\nForked at end (\"writer's fork\")\nSees both sides, versatile thinker\nWavy\nShort attention span, many interests\nIslands\nPeriods of worry or poor concentration\nHeart line (Chinese: Heaven line, \u5929\u7eb9). Top horizontal line, from under the little finger toward the index.\nVariation\nTraditional meaning\nEnds on Jupiter (under index)\nIdealistic, content in love\nEnds between index and middle\nBalanced, caring\nEnds on Saturn (under middle)\nSelf-focused or guarded in love\nCurved, rising\nExpressive, warm, open with feelings\nStraight, low\nReserved, private emotionally\nLong\nOpen and generous with affection\nShort\nPractical about love\nBranches at end\nEmotional balance, good with people\nChained / many breaks\nEmotional sensitivity, eventful love life\nFate line (Line of Saturn, Line of Destiny). Runs up the centre of the palm toward the middle finger.\nVariation\nTraditional meaning\nAbsent\nCommon. Free-flowing life, self-made path (Cheiro: not bad, just less fixed)\nDeep, straight, from wrist to Saturn\nStrong sense of direction, steady career\nStarts from Life line\nSelf-made, family support early\nStarts from Mount of Luna\nCareer shaped by others or the public\nStarts at Head line\nCareer success later in life (around 35+)\nBreaks or shifts sideways\nCareer or life-direction changes\nBranch to Sun mount\nSuccess and public recognition (Cheiro)\nSimian line / single transverse palmar crease. Head and Heart lines merged into one line straight across the palm. Traditional reading: intense, single-minded, all-or-nothing, struggles to separate thinking from feeling. This is the one palm line with real medical associations (see science), so the app should mention it neutrally and never link it to health.\nMinor and fine lines\nBenham splits non-major lines into named \"minor\" lines and \"chance\" lines (\"every line not a Main or Minor line\"); this table merges both into the set an app will realistically detect. Fine lines are often faint in photos, so the engine should treat a missing minor line as \"not detected\" rather than \"absent\", and most of them are absent on most hands anyway.\nLine\nWhere to detect it\nTraditional meaning\nSource notes\nSun line (Apollo, Line of Success)\nVertical, rising toward the ring finger\nRecognition, creativity, satisfaction. Cheiro: from the Life line = success through one's whole life; from the Fate line = success by own effort; from Luna = public favour\nCheiro, Benham. Indian: Via Solis, \"favour of influential people\" (Dale)\nMercury line (Health line, Hepatica, Liver line)\nDiagonal from the base of the palm toward the little finger\nBusiness sense, communication; older books read it as a health \"thermometer\". Cheiro: its absence means a robust constitution\nWestern and Indian (Dale calls it the Liver line). App should use the business/communication reading only\nGirdle of Venus\nArc above the Heart line, between index/middle and ring/little\nHeightened sensitivity and emotional intensity. Older books read sensuality; Benham says it \"nearly always does indicate an intense state of nervousness\", not debauchery\nMost often on sensitive, line-rich hands (Benham)\nMarriage / relationship lines (Lines of Affection, Union)\nShort horizontal lines on the outer edge, between Heart line and little-finger base\nSignificant close relationships. Clear and straight = happy bond; forked end = distance or separation; island = troubled period; upturn to Sun line = partner of note (Cheiro)\nNumber of lines is not a count of marriages in Benham's reading. Avoid predicting divorce\nChildren lines\nTiny vertical lines rising from a relationship line\nCheiro: broad = sons, fine = daughters\nWeakest-evidence tradition. Recommend the app skip this\nTravel lines\nHorizontal lines on the outer edge of the Mount of Luna, or branches from the Life line toward Luna\nJourneys, restlessness, moves abroad. Indian: Via Lactea, \"fortunate journeys\"\nCheiro, Dale\nIntuition line\nCrescent from Luna curving toward Mercury, on the outer palm\nStrong intuition, perceptive, \"psychic\" sensitivity\nOne of Benham's seven minor lines. Rare\nRing of Solomon\nCurve encircling the base of the index finger on the Jupiter mount\nWisdom, insight into people, a natural teacher or counsellor\nBenham minor line\nRing of Saturn\nCurve around the base of the middle finger\nIsolation, pessimism, difficulty finishing things\nBenham minor line; rare\nLine of Mars\nInside and parallel to the Life line\nExtra vitality and resilience, a \"guardian\" line\nBenham, Dale\nBracelets / rascettes\nLines across the wrist below the palm\nEach clear line traditionally said to add health and long life. Dale: three clear \"Dragon lines\" = \"good bodily composure\"; Cheiro: a first bracelet arching up hints at fewer children\nBenham reads only the top bracelet. App should keep this light\nVia Lasciva (Poison line)\nShort line from Luna toward Mercury below the Mercury line\nRestlessness, sensitivity to stimulants or excess\nBenham calls it a chance line. Optional\nWorry / stress lines\nMany fine lines crossing from the Venus mount through the Life line\nWorrier, highly strung, absorbs stress\nBenham chance lines. A dense mesh of fine lines is a common \"sensitive\" marker\nTeacher's square\nSmall square on the Jupiter mount\nGift for teaching or guiding\nModern Western\nMystic cross\nCross in the space between Head and Heart lines (the \"quadrangle\")\nInterest in spirituality and the occult\nCheiro, Benham\nMounts\nMounts are the fleshy pads of the palm, read by how full or flat they are; from a single photo they are hard to judge, so the engine should infer them from shading or skip them and lean on lines and marks.\nMount\nLocation\nWell developed\nFlat / underdeveloped\nOverdeveloped\nJupiter\nUnder the index\nAmbition, confidence, leadership\nLow drive, shy\nArrogance, domineering\nSaturn\nUnder the middle\nWisdom, responsibility, depth\nDisorganised, superficial\nGloom, isolation\nApollo (Sun)\nUnder the ring\nCreativity, charm, optimism\nLittle interest in the arts\nVanity, extravagance\nMercury\nUnder the little\nWit, business sense, eloquence\nPoor at expressing self\nCunning, talks too much\nVenus\nBase of the thumb, inside the Life line\nWarmth, love, sensuality, vitality\nCool, detached, low energy\nOverindulgence\nLuna (Moon)\nLower outer palm, opposite the thumb\nImagination, intuition, love of travel\nPractical, unimaginative\nFantasy, restlessness\nUpper Mars\nOuter edge between Heart and Head lines\nMoral courage, perseverance\nGives up easily\nStubborn\nLower Mars\nInner side, above Venus\nPhysical courage, assertiveness\nTimid\nAggressive, temper\nPlain of Mars\nCentre of the palm\nBalanced temper\nCheiro: an island here signals money trouble\nChinese eight palaces (bagua). Chinese palmistry divides the palm into eight trigram palaces ringed around a centre called the Ming Tang (Bright Hall). As commonly taught: Xun under the index (wealth), Li under the middle and ring fingers (fame and reputation), Kun under the little finger (relationships), Dui on the upper outer edge (children, creativity), Qian on the lower outer edge (helpers, mentors), Kan at the centre of the wrist (foundation, ancestry), Gen on the lower thumb mound (knowledge), Zhen above the thumb (family, health). A full, rosy palace is favourable and a hollow, dark or line-cut one is unfavourable. Placement varies between schools, so treat this table as one school's version, not a single standard.\nFive-element hands (Chinese). Metal: square, firm. Wood: long, bony, slender. Water: soft, plump, rounded. Fire: pointed, tapering, reddish. Earth: thick, heavy, broad. These overlap with but do not match the Western four-element system.\nMarkings\nA mark's meaning always depends on where it sits: the general rule across Western sources is that a mark amplifies or disrupts whatever the mount or line under it stands for.\nWestern marks\nMark\nDetection cue\nGeneral meaning\nNotable placements\nStar\n3+ short lines crossing at one point\nSudden event, brilliance, amplified energy\nOn Apollo or the Sun line: one of the luckiest signs (Cheiro). On Jupiter: honour, ambition fulfilled. On Saturn: older books read fatality; app should skip\nCross\nTwo short lines crossing\nObstacle, conflict, a turning point\nMystic cross between Head and Heart: spiritual interest. On Jupiter: a happy union (Benham). On a line: a difficult period\nIsland\nLine splits and rejoins, oval shape\nWeakness or a trying period on that line (Cheiro: \"a weakness in any line\")\nOn the Sun line: blocked recognition; on relationship lines: a strained period\nSquare\nFour lines forming a box\nProtection, a buffer against harm\nOver a break in a line: the setback is cushioned (Cheiro, Benham)\nTriangle\nThree lines forming a triangle\nTalent, skill, aptitude\nOn Mercury: science or business; on Apollo: art; the \"great triangle\" of Life, Head and Mercury lines: prudence and sound judgment (Dale)\nGrille\nCrosshatch of lines on a mount\nScattered or blocked energy of that mount\nOn Venus: passion; on Luna: restlessness\nCircle\nRare closed ring\nUsually unfavourable, except on Apollo, where it is lucky\nVery rare; low priority for detection\nChain\nLine made of linked small islands\nWeak, scattered period\nMost often on the Heart or Life line\nFork / tassel\nLine ends in two or many branches\nTwo forks: versatility. Tassel: energy dispersing\nWriter's fork on the Head line\nDot / spot\nSmall pit or colour spot\nTemporary setback\nHard to separate from skin blemishes in photos\nIndian auspicious marks (Samudrika), from Dale's Indian Palmistry (1895) and the treatise lists in Hindupedia\nMark\nMeaning\nFish (matsya)\nGreat success, wealth, many children, often read as a spiritual or lucky life\nLotus (padma)\nRenown, high standing\nConch (shankha)\nLearning, especially on the little finger\nWheel / discus (chakra)\nPower, authority, riches; with a flag, high office\nTrident (trishula)\nGreat fame\nBarleycorn (yava)\nOn the thumb: an easy, happy life; under fingers: good marriage, children\nFlag (dhvaja)\nThinker, philosopher, especially on Mercury\nBow, arrow, spear\nRoyal or leadership standing\nIndian texts treat these as symbolic shapes formed by fine lines. They are hard to detect reliably, so the app could offer them as a \"special marks\" bonus rather than core output.\nWhere traditions disagree\nThe biggest conflict is which hand to read, and the engine needs a setting for it; the other conflicts can be handled by picking the Western reading and noting alternatives.\nQuestion\nWestern (Cheiro, Benham)\nIndian (Samudrika)\nChinese\nWhich hand\nBoth. Non-dominant = innate potential; dominant = what you have made of it\nRight for men, left for women (Hindupedia; Dale 1895). Dale: the \"fate hand\" shows coming events, the other shows the past\nTraditionally left for men, right for women; one source says the opposite hand shows inherited traits. Modern Chinese readers often use dominant/non-dominant instead\nLine names\nLife, Head, Heart, Fate\nAyu (life), Matri/Pitri and other names vary by text; Dale uses Life, Liver, Head, Table line\nEarth (Life), Human (Head), Heaven (Heart)\nHand types\n7 types (Cheiro) or 4 elements (modern)\nNot central; marks and lines dominate\n5 elements (Metal, Wood, Water, Fire, Earth)\nTiming on the Life line\nStarts at the index side; roughly 7 to 10 years per segment, methods differ\nDale: divide the Life line into 70 parts, one year each\nLess emphasis on exact ages\nGirdle of Venus\nOlder books: sensuality. Benham: nervous sensitivity\nDale: natural warmth toward the opposite sex\nTreated as an \"indulgence\" or sensitivity line\nHealth line\nIts absence is a good sign (Cheiro)\n\"Liver line\": straight and unbroken = good health\nRead through the palaces and palm colour\nChildren\nChildren lines on the relationship lines\nBarleycorn and fish marks\nKan palace and ancestry\nPurpose\nCharacter analysis first (Benham's \"scientific\" approach)\nPrognostication, used alongside the horoscope\nHealth, wealth and social status, as part of physiognomy\nAlso unresolved inside the Western tradition: whether a broken Life line is a crisis or just a change, and whether the number of relationship lines means anything. Cheiro and Benham give very different weight to both.\n";
+const TRADITIONS = [["western","Western"],["indian","Indian"],["chinese","Chinese"]];
+const HANDS = [["dominant","Writing hand"],["non_dominant","Other hand"]];
+const SPEEDS = [["fast","Fast"],["deep","Deep (slower)"]];
+// Fast: the everyday model with light thinking. Deep: the most capable model, which thinks much longer.
+const SPEED_OPTS = {fast: {modelTier: "default", effort: "low"}, deep: {modelTier: "complex"}};
+const TRAD_LABEL = {western:"Western",indian:"Indian (Samudrika)",chinese:"Chinese (shou xiang)"};
+const VIS = {clear:"Clear",faint:"Faint",not_visible:"Not visible"};
+const LOADING = ["Tracing your heart line…","Following the fine lines…","Looking for stars and crosses…","Weighing the mounts…","Writing your reading…"];
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+let settings = store.get("palm.settings", {tradition:"western", hand:"dominant"});
+let history = store.get("palm.history", []);
+let sample = null, ctl = null, ticker = null;
+
+function seg(el, opts, key) {
+  el.innerHTML = opts.map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${settings[key] === v}">${t}</button>`).join("");
+  el.onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    settings[key] = b.dataset.v; store.set("palm.settings", settings); seg(el, opts, key);
+  };
+}
+seg($("tradition"), TRADITIONS, "tradition");
+seg($("hand"), HANDS, "hand");
+if (!settings.speed) settings.speed = "fast";
+seg($("speed"), SPEEDS, "speed");
+
+const RULES = `You are an expert palm reader working inside an entertainment app.
+
+The images are photos of the user's hand, each preceded in the list below by its label: a palm close-up, possibly frames from a 360 scan of the hand turning (use these for hand shape, fingers, thumb, knuckles, mounts and the lines on the edges of the hand, such as relationship and travel lines), possibly close-ups of single regions of the palm taken by the user, and possibly zoomed crops of the whole-palm photo. Read fine lines in each region from its close-up when there is one; it shows far more detail than the whole-palm photo. Trace line paths on image 1 only. Examine the palm in detail, including the fine and minor lines and small markings, not only the four major lines. Describe what you physically see first, then give the traditional meaning using the reference below. Judge lines relative to the size of the hand, weigh line quality over mere presence, and never let a single sign decide the reading.
+
+Honesty about the image:
+- Only report lines and marks you can actually see. If a line is faint, say "faint". If you cannot see a fine line, mark it "not_visible" (meaning not detected in this photo, not absent), and keep its meaning to one short sentence.
+- Never invent detail. A shorter, true reading is better than an invented one.
+- Mounts are hard to judge from a photo: only call a mount prominent or flat if shading clearly shows it, otherwise "average".
+- If the image is not a palm, or is too blurry or dark to read, set is_readable_palm to false, give retake_advice, and leave the other fields empty.
+
+Tradition and hand:
+- Use the chosen tradition's names and emphasis where the reference gives them, and fall back to the Western consensus (Cheiro and Benham) otherwise.
+- Frame the non-dominant hand as innate potential and the dominant hand as what they have made of it.
+
+Tone and safety (these override any traditional meaning in the reference):
+- Warm, insightful, encouraging, written to "you". Specific to this palm, not generic horoscope text. Phrase meanings as tendencies ("traditionally read as", "suggests"), not certainties.
+- This is for entertainment. Never predict death, lifespan, illness, medical conditions, pregnancy, children, divorce or financial outcomes. Read the life line as vitality and approach to life, never length of life. Read the Mercury (health) line only for business and communication. Reframe or skip traditional readings that predict misfortune.
+- If you see a single transverse crease (simian line), describe it only in traditional character terms. Never suggest any palm feature is a medical sign.
+- Do not comment on the person's identity, skin, age, or anything beyond the palm.`;
+
+// One JSON object per line, so each part of the reading can be shown the moment it is written.
+const formatFor = (speed) => (speed === "deep" ? FORMAT : FORMAT
+  .replace('"meaning":"2-3 sentences"', '"meaning":"1-2 short sentences"')
+  .replace("others seen; no children lines)", "others seen; no children lines). Only write minor lines you can see; then one line {\"t\":\"unseen\",\"names\":[\"...\"]} naming the minor lines you could not see")
+  .replace('"4-6 sentences tying it together"', '"3-4 sentences tying it together"')
+  .replace(/\{"t":"finger"[^\n]*\n/, '{"t":"finger","feature":"...","meaning":"one sentence"}  (at most 3)\n'));
+const FORMAT = `Write the reading as JSON Lines: one complete JSON object per line, no other text, no code fence.
+First line: {"t":"meta","is_readable_palm":true,"retake_advice":"","hand":"left|right|unknown"}
+If the palm is not readable, stop after the meta line (with is_readable_palm false and retake_advice set).
+Then, in this order:
+{"t":"major","name":"Heart line","visibility":"clear|faint|not_visible","observation":"what you see","meaning":"2-3 sentences","path":[[x,y],...]}  (heart, head, life, fate)
+{"t":"minor", same fields}  (sun, Mercury, girdle of Venus, relationship lines, travel lines, intuition line, ring of Solomon, line of Mars, worry lines, bracelets, others seen; no children lines)
+{"t":"mark","type":"star","location":"...","meaning":"..."}  (only marks you can see)
+{"t":"shape","element":"earth|air|fire|water|unknown","meaning":"..."}
+{"t":"finger","feature":"...","meaning":"..."}  (notable features you can see)
+{"t":"mount","name":"Venus","prominence":"prominent|average|flat","meaning":"..."}
+{"t":"note","text":"1-2 sentences on how traditions differ for this hand"}
+{"t":"summary","text":"4-6 sentences tying it together"}
+retake_advice is a short photo tip if fine lines were hard to see, else "".
+"path" traces the line on image 1 (the whole palm) as 4 to 8 points along it, from start to end, each [x, y] with x from 0 (left edge) to 1000 (right edge) and y from 0 (top) to 1000 (bottom) of that image. Give path only for lines you can see on image 1; use [] otherwise. Look carefully so the points sit on the crease itself.`;
+
+function buildPrompt(labels) {
+  const hand = settings.hand === "dominant" ? "This is my dominant (writing) hand." : "This is my non-dominant hand.";
+  return `${RULES}\n\nThe images, in order: ${labels.map((l, i) => `${i + 1}. ${l}`).join("; ")}.\n\n<palmistry_reference>\n${REFERENCE}\n</palmistry_reference>\n\nPlease read my palm using the ${TRAD_LABEL[settings.tradition]} tradition. ${hand}\n\n${formatFor(settings.speed)}`;
+}
+
+async function loadBitmap(file) {
+  try { return await createImageBitmap(file, {imageOrientation: "from-image"}); }
+  catch { return await createImageBitmap(file); }
+}
+// Automatic line enhancement: boosts local contrast (so creases stand out from the skin around
+// them) and sharpens fine detail, without changing colours much. Kept moderate so it can't
+// invent lines that aren't there.
+function enhance(ctx, w, h) {
+  const id = ctx.getImageData(0, 0, w, h), d = id.data, L = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) L[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+  const S = new Float64Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += L[y * w + x]; S[(y + 1) * (w + 1) + x + 1] = S[y * (w + 1) + x + 1] + row; } }
+  const boxMean = (x, y, r) => {
+    const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
+    return (S[y1 * (w + 1) + x1] - S[y0 * (w + 1) + x1] - S[y1 * (w + 1) + x0] + S[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+  };
+  const big = Math.max(8, Math.round(Math.max(w, h) / 40));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, l = L[i];
+    const delta = 0.7 * (l - boxMean(x, y, big)) + 0.9 * (l - boxMean(x, y, 1));
+    for (let c = 0; c < 3; c++) d[i * 4 + c] = Math.max(0, Math.min(255, d[i * 4 + c] + delta));
+  }
+  ctx.putImageData(id, 0, 0);
+}
+function crop(bmp, sx, sy, sw, sh, max) {
+  const scale = Math.min(1, max / Math.max(sw, sh));
+  const c = document.createElement("canvas");
+  c.width = Math.round(sw * scale); c.height = Math.round(sh * scale);
+  const ctx = c.getContext("2d", {willReadFrequently: true});
+  ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  enhance(ctx, c.width, c.height);
+  return new Promise((r) => c.toBlob(r, "image/jpeg", 0.92));
+}
+// The platform shrinks each image to about 1.2 megapixels, so also send overlapping
+// quarter crops of the palm when there is room: they keep more detail for fine lines.
+const VIEWS = ["scan: palm side turning", "scan: little-finger edge", "scan: back of hand", "scan: thumb side"];
+const QUARTERS = ["palm crop: top-left", "palm crop: top-right", "palm crop: bottom-left", "palm crop: bottom-right"];
+const REGIONS = [
+  ["upper", "Upper palm", "heart line, finger mounts"],
+  ["center", "Centre", "head and fate lines"],
+  ["thumb", "Thumb base", "life line, Venus mount"],
+  ["edge", "Outer edge", "relationship lines, Luna"],
+  ["wrist", "Wrist", "bracelets"],
+];
+const closeups = {};
+async function makeImages(file, scanFrames, maxCount) {
+  const bmp = await loadBitmap(file);
+  const W = bmp.width, H = bmp.height;
+  const images = [await crop(bmp, 0, 0, W, H, 1600)], labels = ["whole palm (image 1: line coordinates refer to this image)"];
+  for (const [key, name, what] of REGIONS) {
+    if (!closeups[key] || images.length >= maxCount) continue;
+    const b = await loadBitmap(closeups[key]);
+    images.push(await crop(b, 0, 0, b.width, b.height, 1600)); labels.push(`close-up of ${name.toLowerCase()} (${what})`);
+    b.close?.();
+  }
+  scanFrames.slice(0, Math.max(0, maxCount - images.length)).forEach((b, i) => { images.push(b); labels.push(VIEWS[i]); });
+  if (maxCount - images.length >= 4) {
+    const cw = Math.round(W * 0.6), ch = Math.round(H * 0.6);
+    const spots = [[0, 0], [W - cw, 0], [0, H - ch], [W - cw, H - ch]];
+    for (let i = 0; i < 4; i++) { images.push(await crop(bmp, spots[i][0], spots[i][1], cw, ch, 1600)); labels.push(QUARTERS[i]); }
+  }
+  bmp.close?.();
+  return {images, labels};
+}
+
+// Sharpness: spread of a Laplacian edge filter on a small greyscale copy. Blurry frames score low.
+function sharpness(ctx, w, h) {
+  const d = ctx.getImageData(0, 0, w, h).data, g = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) g[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+  let sum = 0, sq = 0, n = 0;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x, v = g[i - 1] + g[i + 1] + g[i - w] + g[i + w] - 4 * g[i];
+    sum += v; sq += v * v; n++;
+  }
+  return sq / n - (sum / n) ** 2;
+}
+// Pull frames from the scan video and keep the sharpest one from each quarter of it.
+async function scanFrames(file) {
+  const v = document.createElement("video");
+  v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = URL.createObjectURL(file);
+  await new Promise((ok, bad) => { v.onloadeddata = ok; v.onerror = () => bad({code: "video"}); });
+  const dur = isFinite(v.duration) && v.duration > 0 ? v.duration : 8;
+  const seek = (t) => new Promise((ok) => { v.onseeked = ok; v.currentTime = t; });
+  const small = document.createElement("canvas"), sctx = small.getContext("2d", {willReadFrequently: true});
+  const big = document.createElement("canvas"), bctx = big.getContext("2d");
+  const scale = Math.min(1, 1200 / Math.max(v.videoWidth, v.videoHeight));
+  big.width = Math.round(v.videoWidth * scale); big.height = Math.round(v.videoHeight * scale);
+  small.width = 240; small.height = Math.round(240 * v.videoHeight / v.videoWidth);
+  const picks = [];
+  const perView = 2;
+  for (let q = 0; q < 4; q++) {
+    let best = -1, bestT = 0;
+    for (let k = 0; k < perView; k++) {
+      const t = Math.min(dur - 0.05, dur * (q * perView + k + 0.5) / (4 * perView));
+      await seek(t);
+      sctx.drawImage(v, 0, 0, small.width, small.height);
+      const s = sharpness(sctx, small.width, small.height);
+      if (s > best) { best = s; bestT = t; }
+    }
+    await seek(bestT);
+    bctx.drawImage(v, 0, 0, big.width, big.height);
+    picks.push(await new Promise((r) => big.toBlob(r, "image/jpeg", 0.9)));
+  }
+  URL.revokeObjectURL(v.src);
+  return picks;
+}
+
+function setStatus(text, isError) { const s = $("status"); s.textContent = text; s.classList.toggle("error", !!isError); }
+const FLOW = ["palm", "closeup", "scan", "reading"];
+const FLOW_OF = {check: "palm"};
+function go(screen) {
+  for (const el of document.querySelectorAll("[data-screen]")) el.hidden = el.dataset.screen !== screen;
+  const i = FLOW.indexOf(FLOW_OF[screen] === "palm" && checking?.kind === "closeup" ? "closeup" : FLOW_OF[screen] || screen);
+  $("steps").hidden = i < 0;
+  $("steps").innerHTML = FLOW.map((_, k) => `<span class="${k <= i ? "on" : ""}"></span>`).join("");
+  window.scrollTo({top: 0});
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
+function busy(on) {
+  $("again").hidden = on; $("runActions").hidden = !on;
+  clearInterval(ticker);
+  if (on) { let i = 0; setStatus(LOADING[0]); ticker = setInterval(() => setStatus(LOADING[++i % LOADING.length]), 4000); }
+}
+
+const ERRORS = {
+  not_granted: "The reading needs your permission to use Claude. Reload the page to be asked again.",
+  rate_limited: "You've hit a usage limit for now. Please try again a bit later.",
+  refused: "Claude couldn't read this photo. Please try a different picture of your palm.",
+  image_rejected: "That photo couldn't be used. Please try another one.",
+  invalid_json: "The reading came back garbled. Please try again.",
+  session_expired: "Please sign in to Claude again, then try again.",
+};
+
+let palmFile = null, cuIndex = 0;
+const SPOTS = {upper: [155, 205, 70, 30], center: [150, 262, 48, 40], thumb: [92, 300, 32, 55], edge: [205, 290, 18, 55], wrist: [148, 372, 55, 16]};
+function showCloseup(i) {
+  cuIndex = i;
+  if (i >= REGIONS.length) { go("scan"); return; }
+  const [key, name, what] = REGIONS[i];
+  $("cuTitle").textContent = `Close-up ${i + 1} of ${REGIONS.length}: ${name}`;
+  $("cuText").textContent = `Get the ${what} sharp and filling the frame.`;
+  const [cx, cy, rx, ry] = SPOTS[key], spot = $("cuSpot");
+  spot.setAttribute("cx", cx); spot.setAttribute("cy", cy); spot.setAttribute("rx", rx); spot.setAttribute("ry", ry);
+  const pv = $("cuPreview");
+  if (closeups[key]) { pv.src = URL.createObjectURL(closeups[key]); pv.hidden = false; $("cuTake").textContent = "Retake close-up"; $("cuSkip").textContent = "Next"; }
+  else { pv.hidden = true; $("cuTake").textContent = "Take close-up"; $("cuSkip").textContent = "Skip"; }
+  go("closeup");
+}
+$("cuTake").onclick = () => { $("closeup").value = ""; $("closeup").click(); };
+$("closeup").onchange = () => { const f = $("closeup").files[0]; if (f) checkPhoto({kind: "closeup", file: f, idx: cuIndex}); };
+$("cuSkip").onclick = () => showCloseup(cuIndex + 1);
+$("cuBack").onclick = () => (cuIndex === 0 ? go("palm") : showCloseup(cuIndex - 1));
+$("scanBack").onclick = () => showCloseup(REGIONS.length - 1);
+let scanVideo = null;
+
+function showPalm(file) {
+  palmFile = file; creasesDone = false;
+  for (const k in closeups) delete closeups[k];
+  scanVideo = null; $("record").textContent = "Record hand scan";
+  const photo = $("photo");
+  photo.src = URL.createObjectURL(file); photo.hidden = false;
+  photo.onload = () => { $("stage").style.aspectRatio = `${photo.naturalWidth} / ${photo.naturalHeight}`; $("stage").classList.add("has-photo"); };
+  $("lines").hidden = true; $("lines").innerHTML = ""; $("creases").hidden = true;
+  $("vLines").setAttribute("aria-pressed", "true"); $("vCreases").setAttribute("aria-pressed", "false");
+  $("result").hidden = true; setStatus("");
+  showCloseup(0);
+}
+
+async function read(file, video) {
+  $("stage").hidden = false; $("viewbar").hidden = false;
+  go("reading"); $("result").hidden = true;
+  busy(true);
+  ctl = new AbortController();
+  try {
+    const lim = await sample.limits().catch(() => null);
+    if (!lim?.images) throw {code: "images_unavailable"};
+    const t0 = performance.now(), times = {};
+    let frames = [];
+    if (video) {
+      setStatus("Picking the sharpest frames from your scan…");
+      try { frames = await scanFrames(video); } catch { frames = []; }
+    }
+    busy(true);
+    const {images, labels} = await makeImages(file, frames, lim.images.maxCount);
+    $("photo").src = URL.createObjectURL(images[0]); // show the enhanced photo
+    times.prep = performance.now() - t0;
+    const r = {major_lines: [], minor_lines: [], markings: [], fingers: [], mounts: []};
+    // A quick first glance from the fastest model, from the palm photo only, shown within seconds
+    // while the full reading is still being worked out.
+    const glance = sample(`${RULES}\n\nThe image is the user's palm. In 3 short sentences, give a warm first impression of their heart, head and life lines as you see them, using the ${TRAD_LABEL[settings.tradition]} tradition. Plain text only, no headings. If it is not a readable palm, reply only: NOT_READABLE`, {
+      images: [images[0]], modelTier: "quick", signal: ctl.signal, cache: false,
+      onText: ({text}) => { if (!r.major_lines.length && !text.startsWith("NOT_")) { r.first = text; render(r, !times.glance); times.glance ??= performance.now() - t0; } },
+    }).catch(() => null);
+    let pending = "", shown = 0;
+    const take = (line) => {
+      line = line.trim().replace(/,$/, "");
+      if (!line.startsWith("{")) return;
+      let o; try { o = JSON.parse(line); } catch { return; }
+      const add = {major: "major_lines", minor: "minor_lines", mark: "markings", finger: "fingers", mount: "mounts"}[o.t];
+      if (add) r[add].push(o);
+      else if (o.t === "meta") Object.assign(r, {is_readable_palm: o.is_readable_palm, retake_advice: o.retake_advice, hand: o.hand});
+      else if (o.t === "shape") r.hand_shape = o;
+      else if (o.t === "note") r.tradition_note = o.text;
+      else if (o.t === "summary") r.summary = o.text;
+      else if (o.t === "unseen") r.unseen = Array.isArray(o.names) ? o.names : [];
+      else return;
+      if (r.is_readable_palm !== false && o.t !== "meta") {
+        times.first ??= performance.now() - t0;
+        render(r, shown++ === 0 && !times.glance); setStatus("Still reading…"); clearInterval(ticker);
+      }
+    };
+    await sample(buildPrompt(labels), {
+      images, ...SPEED_OPTS[settings.speed] || SPEED_OPTS.fast, signal: ctl.signal, cache: false,
+      onText: ({delta}) => { const parts = (pending + delta).split("\n"); pending = parts.pop(); parts.forEach(take); },
+    });
+    take(pending);
+    await glance;
+    times.done = performance.now() - t0;
+    const sec = (ms) => ms == null ? "" : Math.round(ms / 1000) + "s";
+    r.timing = `Photo prep ${sec(times.prep)} · first glance ${sec(times.glance) || "none"} · first section ${sec(times.first)} · done ${sec(times.done)}`;
+    delete r.first;
+    if (r.is_readable_palm === undefined && !r.major_lines.length) throw {code: "invalid_json"};
+    if (r.is_readable_palm === false) {
+      setStatus("Let's try another photo. " + (r.retake_advice || "Try a sharper, brighter photo of your open palm."), true);
+      return;
+    }
+    setStatus("");
+    history = [{at: new Date().toISOString(), tradition: settings.tradition, r}, ...history].slice(0, 20);
+    store.set("palm.history", history);
+    render(r, shown === 0); renderHistory();
+  } catch (e) {
+    if (e?.code === "cancelled") setStatus("Stopped.");
+    else if (e?.code === "images_unavailable") setStatus("This view can't send photos to Claude. Open the page in the Claude app or claude.ai.", true);
+    else setStatus(ERRORS[e?.code] || "Something went wrong. Please try again.", true);
+  } finally {
+    busy(false); ctl = null;
+  }
+}
+
+const list = (a) => Array.isArray(a) ? a : [];
+function lineCard(l) {
+  const hidden = l.visibility === "not_visible";
+  return `<div class="card"><div class="row"><h3>${esc(l.name)}</h3><span class="badge${hidden ? " dim" : ""}">${esc(VIS[l.visibility] || l.visibility)}</span></div>${hidden ? "" : `<p class="obs">${esc(l.observation)}</p>`}<p>${esc(l.meaning)}</p></div>`;
+}
+function section(title, items) { return items ? `<h2>${title}</h2>${items}` : ""; }
+function render(r, scroll = true) {
+  drawLines(r);
+  const shape = r.hand_shape || {};
+  const el = shape.element && shape.element !== "unknown" ? shape.element[0].toUpperCase() + shape.element.slice(1) : "";
+  $("result").innerHTML =
+    `<h2>Your reading</h2>` +
+    (r.first && !r.summary ? `<div class="card summary"><h3>First glance</h3><p>${esc(r.first)}</p><p class="obs">The full reading is on its way…</p></div>` : "") +
+    (r.retake_advice ? `<p class="obs">Tip for next time: ${esc(r.retake_advice)}</p><br>` : "") +
+    (r.summary ? `<div class="card summary"><p>${esc(r.summary)}</p></div>` : "") +
+    (el ? section(`Hand shape: ${esc(el)}`, `<div class="card"><p>${esc(shape.meaning)}</p></div>`) : "") +
+    section("Fingers and thumb", list(r.fingers).map((f) => `<div class="card"><h3>${esc(f.feature)}</h3><p>${esc(f.meaning)}</p></div>`).join("")) +
+    section("Major lines", list(r.major_lines).map(lineCard).join("")) +
+    section("Fine lines", list(r.minor_lines).map(lineCard).join("") + (list(r.unseen).length ? `<div class="card"><p class="obs">Not seen in this photo: ${esc(r.unseen.join(", "))}</p></div>` : "")) +
+    section("Special marks", list(r.markings).map((m) => `<div class="card"><h3>${esc(m.type)}</h3><p class="obs">${esc(m.location)}</p><p>${esc(m.meaning)}</p></div>`).join("")) +
+    section("Mounts", list(r.mounts).map((m) => `<div class="card"><div class="row"><h3>Mount of ${esc(String(m.name || "").replace(/^mount of /i, ""))}</h3><span class="badge${m.prominence === "flat" ? " dim" : ""}">${esc(m.prominence)}</span></div><p>${esc(m.meaning)}</p></div>`).join("")) +
+    (r.tradition_note ? section("Across traditions", `<div class="card"><p>${esc(r.tradition_note)}</p></div>`) : "") +
+    (r.timing ? `<p class="disclaimer">${esc(r.timing)}</p>` : "");
+  $("result").hidden = false;
+  if (scroll) $("result").scrollIntoView({behavior: "smooth", block: "start"});
+}
+function renderHistory() {
+  $("history").hidden = history.length === 0;
+  $("historyList").innerHTML = history.map((h, i) => `<button type="button" data-i="${i}"><small>${esc(new Date(h.at).toLocaleString())} · ${esc(TRAD_LABEL[h.tradition] || "")}</small>${esc(String(h.r?.summary || "").slice(0, 120))}…</button>`).join("");
+}
+$("historyList").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const h = history[Number(b.dataset.i)];
+  go("reading"); $("stage").hidden = true; $("viewbar").hidden = true; $("again").hidden = false; setStatus("");
+  render({...h.r, major_lines: list(h.r.major_lines).map(({path, ...l}) => l), minor_lines: list(h.r.minor_lines).map(({path, ...l}) => l)});
+};
+renderHistory();
+
+$("start").onclick = () => {
+  if (!sample) { $("homeStatus").textContent = "Readings work when this page is open in the Claude app or on claude.ai."; return; }
+  go("palm");
+};
+$("take").onclick = () => { $("file").value = ""; $("file").click(); };
+$("again").onclick = () => go("home");
+$("file").onchange = () => { const f = $("file").files[0]; if (f) checkPhoto({kind: "palm", file: f}); };
+$("record").onclick = () => { $("video").value = ""; $("video").click(); };
+$("video").onchange = () => { const v = $("video").files[0]; if (v && palmFile) { scanVideo = v; read(palmFile, v); } };
+$("skip").onclick = () => { if (palmFile) read(palmFile, scanVideo); };
+
+// ---- On-phone line check (no AI, about a second) ----
+// Finds creases by comparing each pixel with its blurred surroundings, then checks whether each
+// main line's usual area holds a continuous crease. Green = readable, red = not readable yet.
+async function creaseMap(file, maxSide) {
+  const bmp = await loadBitmap(file);
+  const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const ctx = c.getContext("2d", {willReadFrequently: true});
+  ctx.drawImage(bmp, 0, 0, w, h); bmp.close?.();
+  const raw = ctx.getImageData(0, 0, w, h).data, d = raw, g = new Float32Array(w * h), v = new Float32Array(w * h);
+  let sum = 0;
+  for (let i = 0; i < w * h; i++) { g[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11; sum += g[i]; }
+  const rad = Math.max(4, Math.round(Math.max(w, h) / 90)), S = new Float64Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += g[y * w + x]; S[(y + 1) * (w + 1) + x + 1] = S[y * (w + 1) + x + 1] + row; } }
+  const boxMean = (x, y, r) => {
+    const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
+    return (S[y1 * (w + 1) + x1] - S[y0 * (w + 1) + x1] - S[y1 * (w + 1) + x0] + S[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+  };
+  // Local surroundings minus a lightly smoothed pixel, so skin grain doesn't count as a line.
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) v[y * w + x] = Math.max(0, Math.min(1, (boxMean(x, y, rad) - boxMean(x, y, 1) - 4) / 22));
+  const small = document.createElement("canvas"); small.width = 240; small.height = Math.max(1, Math.round(240 * h / w));
+  const sctx = small.getContext("2d", {willReadFrequently: true}); sctx.drawImage(c, 0, 0, small.width, small.height);
+  enhance(ctx, w, h);
+  const color = ctx.getImageData(0, 0, w, h).data;
+  return {w, h, g, v, color, brightness: sum / (w * h), sharp: sharpness(sctx, small.width, small.height)};
+}
+// Usual areas of the main lines on a palm photo with fingers at the top and the thumb on the right
+// (mirrored when the thumb is on the left). dir: which way the line runs.
+const ZONES = [
+  ["Heart line", 0.10, 0.80, 0.36, 0.50, "h"],
+  ["Head line", 0.20, 0.80, 0.48, 0.62, "h"],
+  ["Life line", 0.52, 0.80, 0.55, 0.92, "v"],
+  ["Fate line", 0.40, 0.56, 0.55, 0.92, "v"],
+];
+function zoneBox(z, m, mirror) {
+  let [, x0, x1, y0, y1] = z;
+  if (mirror) [x0, x1] = [1 - x1, 1 - x0];
+  return [Math.round(x0 * m.w), Math.round(x1 * m.w), Math.round(y0 * m.h), Math.round(y1 * m.h)];
+}
+// Coverage: share of the zone's columns (or rows) that a strong crease crosses. A clear,
+// continuous line scores high; a faint or broken one scores low.
+// Crease strength is first averaged along the line's direction (13 px), so a real line survives
+// and scattered skin texture averages out.
+function coverage(m, box, dir) {
+  const [x0, x1, y0, y1] = box, L = 6, at = (x, y) => m.v[Math.min(m.h - 1, Math.max(0, y)) * m.w + Math.min(m.w - 1, Math.max(0, x))];
+  const strong = (x, y) => { let t = 0; for (let k = -L; k <= L; k++) t += dir === "h" ? at(x + k, y) : at(x, y + k); return t / (2 * L + 1) > 0.35; };
+  let hit = 0, n = 0;
+  if (dir === "h") for (let x = x0; x < x1; x++) { n++; for (let y = y0; y < y1; y++) if (strong(x, y)) { hit++; break; } }
+  else for (let y = y0; y < y1; y++) { n++; for (let x = x0; x < x1; x++) if (strong(x, y)) { hit++; break; } }
+  return n ? hit / n : 0;
+}
+function paint(canvas, m, colorAt) {
+  canvas.width = m.w; canvas.height = m.h;
+  const ctx = canvas.getContext("2d"), img = ctx.createImageData(m.w, m.h), d = img.data;
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+    const i = y * m.w + x, v = m.v[i], c = v > 0.3 ? colorAt(x, y) : null, k = c ? Math.min(1, v * 1.4) : 0;
+    for (let ch = 0; ch < 3; ch++) { const base = m.color[i * 4 + ch] * 0.75; d[i * 4 + ch] = base + k * ((c ? c[ch] : base) - base); }
+    d[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+const GREEN = [61, 220, 132], RED = [255, 77, 77], FAINT = [190, 175, 210];
+function photoTip(m) {
+  if (m.brightness < 70) return "It's a bit dark. Move closer to a window or turn on more light.";
+  if (m.brightness > 215) return "It's very bright, so lines are washed out. Try softer light from the side.";
+  if (m.sharp < 40) return "The photo is blurry. Hold still, tap to focus, and try again.";
+  return "";
+}
+let checking = null;
+async function checkPhoto(job) {
+  checking = job;
+  $("checkTitle").textContent = "Checking your lines…"; $("checkMsg").textContent = ""; $("checkList").innerHTML = "";
+  go("check");
+  let m;
+  try { m = await creaseMap(job.file, 700); } catch { $("checkMsg").textContent = "Couldn't open that photo. Please try another."; return; }
+  if (checking !== job) return;
+  $("checkStage").style.aspectRatio = `${m.w} / ${m.h}`;
+  const tip = photoTip(m);
+  if (job.kind === "palm") {
+    // Try both hand orientations and keep the one where the lines fit best.
+    const score = (mirror) => ZONES.map((z) => coverage(m, zoneBox(z, m, mirror), z[5]));
+    const a = score(false), b = score(true), mirror = b.reduce((x, y) => x + y) > a.reduce((x, y) => x + y);
+    const cov = mirror ? b : a, ok = cov.map((c) => c >= 0.6 && !tip);
+    const boxes = ZONES.map((z) => zoneBox(z, m, mirror));
+    paint($("checkCanvas"), m, (x, y) => {
+      const k = boxes.findIndex(([x0, x1, y0, y1]) => x >= x0 && x < x1 && y >= y0 && y < y1);
+      return k < 0 ? FAINT : ok[k] ? GREEN : RED;
+    });
+    const good = ok.filter(Boolean).length;
+    $("checkTitle").textContent = good === ZONES.length ? "All main lines are readable" : `${good} of ${ZONES.length} main lines are readable`;
+    $("checkMsg").textContent = tip || (good < ZONES.length ? "Red lines aren't clear yet. Try flattening your hand, light from one side, or moving a little closer. A missing fate line is common, so it can stay red." : "Looks great. Use this photo, or retake for an even sharper one.");
+    $("checkList").innerHTML = ZONES.map((z, i) => `<div class="lineok"><span>${z[0]}</span><b class="${ok[i] ? "ok" : "no"}">${ok[i] ? "Readable" : "Not clear"}</b></div>`).join("");
+  } else {
+    let strong = 0; for (let i = 0; i < m.v.length; i++) if (m.v[i] > 0.5) strong++;
+    const ok = !tip && strong / m.v.length > 0.02;
+    paint($("checkCanvas"), m, () => (ok ? GREEN : RED));
+    $("checkTitle").textContent = ok ? "Fine lines are readable" : "Fine lines aren't clear yet";
+    $("checkMsg").textContent = tip || (ok ? "Use this close-up, or retake for an even sharper one." : "Move a little closer, tap to focus, and use light from one side so the creases cast shadows.");
+  }
+}
+$("checkRetake").onclick = () => {
+  if (!checking) return;
+  if (checking.kind === "palm") { $("file").value = ""; $("file").click(); } else { $("closeup").value = ""; $("closeup").click(); }
+};
+$("checkUse").onclick = () => {
+  const job = checking; if (!job) return;
+  checking = null;
+  if (job.kind === "palm") showPalm(job.file);
+  else { closeups[REGIONS[job.idx][0]] = job.file; showCloseup(job.idx + 1); }
+};
+
+// Line overlay: Claude returns each visible line as points (0-1000) on the whole-palm image.
+const LINE_COLORS = {major: "#e8c27a", minor: "#ff9bb8"};
+function drawLines(r) {
+  const img = $("photo"), svg = $("lines");
+  if (!img.naturalWidth) return;
+  const H = 1000 * img.naturalHeight / img.naturalWidth;
+  svg.setAttribute("viewBox", `0 0 1000 ${H}`);
+  const items = [...list(r.major_lines).map((l) => ["major", l]), ...list(r.minor_lines).map((l) => ["minor", l])]
+    .filter(([, l]) => Array.isArray(l.path) && l.path.length >= 2 && l.visibility !== "not_visible");
+  svg.innerHTML = items.map(([kind, l]) => {
+    const pts = l.path.map((p) => [Math.max(0, Math.min(1000, Number(p[0]) || 0)), Math.max(0, Math.min(1000, Number(p[1]) || 0)) * H / 1000]);
+    const d = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(0)} ${p[1].toFixed(0)}`).join(" ");
+    const mid = pts[Math.floor(pts.length / 2)];
+    const c = LINE_COLORS[kind];
+    return `<path d="${d}" fill="none" stroke="${c}" stroke-width="${kind === "major" ? 7 : 4}" stroke-linecap="round" stroke-linejoin="round" opacity=".9" ${l.visibility === "faint" ? 'stroke-dasharray="14 10"' : ""}/>` +
+      `<text x="${mid[0].toFixed(0)}" y="${(mid[1] - 12).toFixed(0)}" fill="${c}" text-anchor="middle">${esc(l.name)}</text>`;
+  }).join("");
+  svg.hidden = !items.length || $("vLines").getAttribute("aria-pressed") !== "true";
+}
+// Crease view: runs on the phone, no AI. Highlights thin dark lines (skin creases) by comparing
+// each pixel with its blurred surroundings. It shows every crease, so it isn't labelled.
+let creasesDone = false;
+async function drawCreases() {
+  if (creasesDone || !palmFile) return;
+  const bmp = await loadBitmap(palmFile);
+  const scale = Math.min(1, 900 / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+  const c = $("creases"); c.width = w; c.height = h;
+  const ctx = c.getContext("2d", {willReadFrequently: true});
+  ctx.drawImage(bmp, 0, 0, w, h); bmp.close?.();
+  const id = ctx.getImageData(0, 0, w, h), d = id.data, g = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) g[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+  // box blur via an integral image
+  const rad = Math.max(4, Math.round(w / 90)), S = new Float64Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += g[y * w + x]; S[(y + 1) * (w + 1) + x + 1] = S[y * (w + 1) + x + 1] + row; } }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const x0 = Math.max(0, x - rad), x1 = Math.min(w, x + rad + 1), y0 = Math.max(0, y - rad), y1 = Math.min(h, y + rad + 1);
+    const mean = (S[y1 * (w + 1) + x1] - S[y0 * (w + 1) + x1] - S[y1 * (w + 1) + x0] + S[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+    const v = Math.max(0, Math.min(1, (mean - g[y * w + x] - 4) / 22));
+    const i = (y * w + x) * 4, base = g[y * w + x] * 0.35;
+    d[i] = base + v * (232 - base); d[i + 1] = base + v * (194 - base); d[i + 2] = base + v * (122 - base); d[i + 3] = 255;
+  }
+  ctx.putImageData(id, 0, 0);
+  creasesDone = true;
+}
+function setView(which) {
+  const lines = which === "lines";
+  $("vLines").setAttribute("aria-pressed", String(lines)); $("vCreases").setAttribute("aria-pressed", String(!lines));
+  $("creases").hidden = lines; $("lines").hidden = !lines || !$("lines").innerHTML;
+  if (!lines) drawCreases();
+}
+$("vLines").onclick = () => setView("lines");
+$("vCreases").onclick = () => setView("creases");
+$("stop").onclick = () => ctl?.abort();
+
+window.claude?.use("sample").then((s) => { sample = s; if (!s) $("homeStatus").textContent = "Readings work when this page is open in the Claude app or on claude.ai."; });
+}
+</script>
+</body>
+</html>

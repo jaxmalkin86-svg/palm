@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Palm</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Karla:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+
+/* VOICE: a palm reader's parlour at night: quiet, warm, a little ceremonial.
+   IDEA: the page behaves like a reader's card laid on velvet: the palm chart first, then the reading dealt out line by line.
+   PICTURE: a gold-line drawing of an open palm with the major and fine lines traced; it becomes your photo once taken.
+   COLOUR and TYPE: deep plum ground, gold lines, rose accent; Cormorant Garamond titles, Karla text.
+   LAYOUT: one column on phones: title, palm picture, choices, button; reading cards below. */
+:root{color-scheme:light dark;--bg:light-dark(#f6efe4,#1a1230);--card:light-dark(#fffaf2,#251a42);--line:light-dark(#e0d2bb,#3a2b63);--ink:light-dark(#2a1d3d,#f3ecff);--muted:light-dark(#6c5a80,#b7a9d6);--gold:light-dark(#9a6a12,#e8c27a);--rose:light-dark(#b3416a,#ff9bb8);--btn-ink:light-dark(#fffaf2,#1a1230)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Karla,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:760px;margin:0 auto}
+h1,h2,h3{font-family:"Cormorant Garamond",Georgia,serif;margin:0;line-height:1.05;text-wrap:balance;color:var(--gold)}
+h1{font-size:clamp(36px,8vw,52px)}h2{font-size:30px;margin:28px 0 12px}h3{font-size:21px}
+p{margin:0}
+.lede{color:var(--muted);margin-top:8px;max-width:60ch}
+.stage{position:relative;margin:20px auto 0;width:min(100%,340px);aspect-ratio:3/4;border-radius:28px;background:radial-gradient(120% 90% at 50% 30%,color-mix(in oklab,var(--gold) 14%,var(--card)),var(--card));border:1px solid var(--line);overflow:hidden}
+.stage svg,.stage img{position:absolute;inset:0;width:100%;height:100%}
+.stage img,.stage canvas{object-fit:fill;position:absolute;inset:0;width:100%;height:100%}
+.stage.has-photo{border-radius:18px}
+#lines text{font:600 22px Karla,sans-serif;paint-order:stroke;stroke:rgba(20,12,40,.85);stroke-width:6px}
+.viewbar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
+.viewbar button[aria-pressed=true]{background:var(--gold);color:var(--btn-ink)}
+.legend{display:flex;gap:16px;justify-content:center;margin-top:10px;font-size:14px;color:var(--muted)}
+.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-inline-end:6px;vertical-align:middle}
+.lineok{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.lineok b{font-weight:700}.ok{color:#2fbf71}.no{color:#ff4d4d}
+#checkCanvas{position:absolute;inset:0;width:100%;height:100%}
+.steps{display:flex;gap:6px;justify-content:center;margin-bottom:18px}
+.steps span{width:28px;height:6px;border-radius:3px;background:var(--line)}
+.steps span.on{background:var(--gold)}
+section[data-screen]>.lede{margin-bottom:4px}
+.stage #cuPreview{object-fit:cover}
+.regions{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.regions button{min-height:56px;text-align:start;padding:8px 12px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:500 14px/1.3 Karla,sans-serif;cursor:pointer}
+.regions button small{display:block;color:var(--muted);font-weight:400}
+.regions button.done{border-color:var(--gold)}
+.regions button.done::after{content:" ✓";color:var(--gold)}
+.stage .trace{stroke-dasharray:600;stroke-dashoffset:600;animation:draw 3s ease forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.stage .trace{animation:none;stroke-dashoffset:0}}
+.choices{display:grid;gap:14px;margin-top:22px}
+.label{font-size:14px;color:var(--muted);margin-bottom:6px}
+.seg{display:flex;border:1px solid var(--line);border-radius:24px;overflow:hidden}
+.seg button{flex:1;min-height:44px;border:0;background:var(--card);color:var(--ink);font:500 15px Karla,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--gold);color:var(--btn-ink);font-weight:700}
+.go{display:flex;justify-content:center;margin-top:24px}
+.primary{min-height:52px;padding:0 36px;border-radius:30px;border:0;background:var(--gold);color:var(--btn-ink);font:700 18px Karla,sans-serif;cursor:pointer}
+.primary:disabled{opacity:.55}
+.ghost{min-height:44px;padding:0 18px;border-radius:24px;border:1px solid var(--line);background:transparent;color:var(--gold);font:500 15px Karla,sans-serif;cursor:pointer}
+button:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
+.tips{margin:18px 0 0;padding:14px 16px;border-radius:16px;background:var(--card);border:1px solid var(--line);font-size:15px}
+.tips li{margin:2px 0}
+.status{text-align:center;margin-top:16px;color:var(--muted);min-height:1.5em}
+.error{color:var(--rose)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px;display:grid;gap:6px}
+.card.summary{border-color:var(--gold);font-size:17px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.badge{font-size:13px;border:1px solid var(--gold);color:var(--gold);border-radius:12px;padding:1px 9px;white-space:nowrap}
+.badge.dim{border-color:var(--line);color:var(--muted)}
+.obs{color:var(--muted);font-style:italic;font-size:15px}
+.disclaimer{color:var(--muted);font-size:13px;text-align:center;margin-top:24px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:20px}
+.history button{width:100%;text-align:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px;color:var(--ink);font:15px Karla,sans-serif;cursor:pointer}
+.history small{display:block;color:var(--muted)}
+[hidden]{display:none!important}
+
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.cam{position:relative;margin:16px auto 0;width:min(100%,420px);aspect-ratio:3/4;border-radius:20px;overflow:hidden;background:#000}
+.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam .frame{position:absolute;inset:6% 10%;border:2px dashed rgba(232,194,122,.7);border-radius:40px;pointer-events:none}
+.livebar{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;margin-top:10px;font-size:15px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px;vertical-align:middle}
+.shutter{width:76px;height:76px;border-radius:50%;border:5px solid var(--gold);background:#fff;cursor:pointer}
+.shutter:disabled{opacity:.5}
+.big{font-size:19px;text-align:center;margin-top:10px;min-height:1.6em}
+</style>
+</head>
+<body>
+<main class="band">
+  <nav class="steps" id="steps" hidden aria-label="Progress"></nav>
+
+  <section data-screen="home">
+    <h1>Read my palm</h1>
+    <p class="lede">Aim your camera at your palm and watch your lines light up: green when they're readable, red when they're not clear yet. Then get a reading of every line, down to the finest ones.</p>
+    <div class="choices">
+      <div><div class="label">Tradition</div><div class="seg" id="tradition"></div></div>
+      <div><div class="label">Which hand</div><div class="seg" id="hand"></div></div>
+      <div><div class="label">Reading style</div><div class="seg" id="speed"></div></div>
+    </div>
+    <div class="go"><button class="primary" id="start">Start scan</button></div>
+    <p class="status" id="homeStatus"></p>
+    <section class="history" id="history" hidden><h2>Past readings</h2><div id="historyList"></div></section>
+  </section>
+
+  <section data-screen="camera" hidden>
+    <h2 id="camTitle"></h2>
+    <p class="lede" id="camText"></p>
+    <div class="cam" id="cam">
+      <video id="video" playsinline muted autoplay></video>
+      <canvas id="overlay"></canvas>
+      <div class="frame" id="frame"></div>
+    </div>
+    <div class="livebar" id="livebar"></div>
+    <p class="big" id="liveMsg"></p>
+    <div class="actions"><button class="ghost" id="camBack">Back</button><button class="shutter" id="shoot" aria-label="Take photo"></button><button class="ghost" id="camSkip">Skip</button></div>
+  </section>
+
+  <section data-screen="code" hidden>
+    <h2>Enter your access code</h2>
+    <p class="lede">This is the code you chose when setting up the app. You only need to enter it once on this phone.</p>
+    <form id="codeForm" class="choices"><input id="codeInput" autocomplete="off" style="min-height:48px;font-size:17px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><button class="primary" type="submit">Continue</button></form>
+  </section>
+
+  <section data-screen="reading" hidden>
+    <div class="stage has-photo" id="stage" aria-label="Your palm">
+      <img id="photo" alt="Your palm photo">
+      <svg id="lines" hidden aria-label="Detected palm lines"></svg>
+    </div>
+    <div class="viewbar"><button class="ghost" id="vLines" aria-pressed="true">Show detected lines</button></div>
+    <p class="status" id="status" role="status"></p>
+    <section id="result" hidden aria-live="polite"></section>
+    <div class="actions"><button class="primary" id="again" hidden>New reading</button></div>
+  </section>
+
+  <p class="disclaimer">For entertainment only. Palm readings are not predictions and are not medical, financial or life advice. Your photos are used only for the reading and are not stored.</p>
+</main>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const TRADITIONS = [["western","Western"],["indian","Indian"],["chinese","Chinese"]];
+const HANDS = [["dominant","Writing hand"],["non_dominant","Other hand"]];
+const SPEEDS = [["fast","Fast"],["deep","Deep (slower)"]];
+const TRAD_LABEL = {western:"Western",indian:"Indian (Samudrika)",chinese:"Chinese (shou xiang)"};
+const VIS = {clear:"Clear",faint:"Faint",not_visible:"Not visible"};
+const LOADING = ["Tracing your heart line…","Following the fine lines…","Looking for stars and crosses…","Weighing the mounts…","Writing your reading…"];
+let settings = {tradition: "western", hand: "dominant", speed: "fast", ...store.get("palm.settings", {})};
+let history = store.get("palm.history", []);
+
+function seg(el, opts, key) {
+  el.innerHTML = opts.map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${settings[key] === v}">${t}</button>`).join("");
+  el.onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    settings[key] = b.dataset.v; store.set("palm.settings", settings); seg(el, opts, key);
+  };
+}
+
+seg($("tradition"), TRADITIONS, "tradition");
+seg($("hand"), HANDS, "hand");
+seg($("speed"), SPEEDS, "speed");
+
+// Automatic line enhancement: boosts local contrast (so creases stand out from the skin around
+// them) and sharpens fine detail, without changing colours much. Kept moderate so it can't
+// invent lines that aren't there.
+function enhance(ctx, w, h) {
+  const id = ctx.getImageData(0, 0, w, h), d = id.data, L = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) L[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+  const S = new Float64Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += L[y * w + x]; S[(y + 1) * (w + 1) + x + 1] = S[y * (w + 1) + x + 1] + row; } }
+  const boxMean = (x, y, r) => {
+    const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
+    return (S[y1 * (w + 1) + x1] - S[y0 * (w + 1) + x1] - S[y1 * (w + 1) + x0] + S[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+  };
+  const big = Math.max(8, Math.round(Math.max(w, h) / 40));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, l = L[i];
+    const delta = 0.7 * (l - boxMean(x, y, big)) + 0.9 * (l - boxMean(x, y, 1));
+    for (let c = 0; c < 3; c++) d[i * 4 + c] = Math.max(0, Math.min(255, d[i * 4 + c] + delta));
+  }
+  ctx.putImageData(id, 0, 0);
+}
+
+// Sharpness: spread of a Laplacian edge filter on a small greyscale copy. Blurry frames score low.
+function sharpness(ctx, w, h) {
+  const d = ctx.getImageData(0, 0, w, h).data, g = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) g[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+  let sum = 0, sq = 0, n = 0;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x, v = g[i - 1] + g[i + 1] + g[i - w] + g[i + w] - 4 * g[i];
+    sum += v; sq += v * v; n++;
+  }
+  return sq / n - (sum / n) ** 2;
+}
+
+
+// ---- Live line detection on the camera feed (runs on the phone, no AI) ----
+// Creases are pixels darker than their surroundings; each main line's usual area is then
+// checked for a continuous crease. Green = readable, red = not clear yet.
+function creases(ctx, w, h) {
+  const d = ctx.getImageData(0, 0, w, h).data, g = new Float32Array(w * h), v = new Float32Array(w * h);
+  let sum = 0;
+  for (let i = 0; i < w * h; i++) { g[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11; sum += g[i]; }
+  const S = new Float64Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += g[y * w + x]; S[(y + 1) * (w + 1) + x + 1] = S[y * (w + 1) + x + 1] + row; } }
+  const boxMean = (x, y, r) => {
+    const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
+    return (S[y1 * (w + 1) + x1] - S[y0 * (w + 1) + x1] - S[y1 * (w + 1) + x0] + S[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+  };
+  const rad = Math.max(4, Math.round(Math.max(w, h) / 90));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) v[y * w + x] = Math.max(0, Math.min(1, (boxMean(x, y, rad) - boxMean(x, y, 1) - 4) / 22));
+  return {w, h, g, v, brightness: sum / (w * h), sharp: sharpness(ctx, w, h)};
+}
+// Usual areas of the main lines on a palm photo with fingers at the top and the thumb on the right
+// (mirrored when the thumb is on the left). dir: which way the line runs.
+const ZONES = [
+  ["Heart line", 0.10, 0.80, 0.36, 0.50, "h"],
+  ["Head line", 0.20, 0.80, 0.48, 0.62, "h"],
+  ["Life line", 0.52, 0.80, 0.55, 0.92, "v"],
+  ["Fate line", 0.40, 0.56, 0.55, 0.92, "v"],
+];
+function zoneBox(z, m, mirror) {
+  let [, x0, x1, y0, y1] = z;
+  if (mirror) [x0, x1] = [1 - x1, 1 - x0];
+  return [Math.round(x0 * m.w), Math.round(x1 * m.w), Math.round(y0 * m.h), Math.round(y1 * m.h)];
+}
+// Coverage: share of the zone's columns (or rows) that a strong crease crosses. A clear,
+// continuous line scores high; a faint or broken one scores low.
+// Crease strength is first averaged along the line's direction (13 px), so a real line survives
+// and scattered skin texture averages out.
+function coverage(m, box, dir) {
+  const [x0, x1, y0, y1] = box, L = 6, at = (x, y) => m.v[Math.min(m.h - 1, Math.max(0, y)) * m.w + Math.min(m.w - 1, Math.max(0, x))];
+  const strong = (x, y) => { let t = 0; for (let k = -L; k <= L; k++) t += dir === "h" ? at(x + k, y) : at(x, y + k); return t / (2 * L + 1) > 0.35; };
+  let hit = 0, n = 0;
+  if (dir === "h") for (let x = x0; x < x1; x++) { n++; for (let y = y0; y < y1; y++) if (strong(x, y)) { hit++; break; } }
+  else for (let y = y0; y < y1; y++) { n++; for (let x = x0; x < x1; x++) if (strong(x, y)) { hit++; break; } }
+  return n ? hit / n : 0;
+}
+
+const GREEN = [61, 220, 132], RED = [255, 77, 77];
+function tipFor(m) {
+  if (m.brightness < 70) return "Too dark: move toward a window or more light.";
+  if (m.brightness > 215) return "Too bright: try softer light from the side.";
+  if (m.sharp < 40) return "Blurry: hold still and tap the screen to focus.";
+  return "";
+}
+
+// ---- Steps ----
+const REGIONS = [
+  ["Upper palm", "heart line, finger mounts"],
+  ["Centre", "head and fate lines"],
+  ["Thumb base", "life line, Venus mount"],
+  ["Outer edge", "relationship lines, Luna"],
+  ["Wrist", "bracelets"],
+];
+const STEPS = [{kind: "palm"}, ...REGIONS.map((r, i) => ({kind: "closeup", i})), {kind: "scan"}];
+let step = 0, palm = null, closeups = [], sweep = [], stream = null, loop = 0, scanning = false;
+
+function go(screen) {
+  for (const el of document.querySelectorAll("[data-screen]")) el.hidden = el.dataset.screen !== screen;
+  const on = screen === "camera" ? step : screen === "reading" ? STEPS.length : -1;
+  $("steps").hidden = on < 0;
+  $("steps").innerHTML = STEPS.map((_, k) => `<span class="${k <= on ? "on" : ""}"></span>`).join("");
+  if (screen !== "camera") stopCamera();
+  window.scrollTo({top: 0});
+}
+
+async function startCamera() {
+  if (stream) return true;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: "environment"}, width: {ideal: 3840}, height: {ideal: 2160}}, audio: false});
+  } catch {
+    $("liveMsg").textContent = "Camera access was blocked. Allow the camera for this site in your browser settings, then try again.";
+    return false;
+  }
+  $("video").srcObject = stream;
+  await $("video").play().catch(() => {});
+  return true;
+}
+function stopCamera() {
+  cancelAnimationFrame(loop); loop = 0;
+  stream?.getTracks().forEach((t) => t.stop()); stream = null;
+}
+
+async function showStep(i) {
+  step = i;
+  if (i >= STEPS.length) { read(); return; }
+  const s = STEPS[i];
+  if (s.kind === "palm") { $("camTitle").textContent = "Whole palm"; $("camText").textContent = "Hand flat, fingers together, filling the dashed frame. Wait for green lines, then tap the button."; }
+  else if (s.kind === "closeup") { const [n, w] = REGIONS[s.i]; $("camTitle").textContent = `Close-up ${s.i + 1} of ${REGIONS.length}: ${n}`; $("camText").textContent = `Hold the phone about 10 cm away so the ${w} fill the screen.`; }
+  else { $("camTitle").textContent = "360 hand scan"; $("camText").textContent = "Tap the button, then slowly turn your hand all the way round for 8 seconds: palm, little-finger edge, back, thumb side."; }
+  $("camSkip").hidden = s.kind === "palm";
+  $("frame").hidden = s.kind !== "palm";
+  $("livebar").innerHTML = ""; $("liveMsg").textContent = "";
+  go("camera");
+  if (await startCamera()) tick();
+}
+
+// The live overlay: about 8 times a second, analyse a small copy of the camera frame.
+const small = document.createElement("canvas"), sctx = small.getContext("2d", {willReadFrequently: true});
+let last = 0;
+function tick(t = 0) {
+  loop = requestAnimationFrame(tick);
+  const vid = $("video");
+  if (scanning || !vid.videoWidth || t - last < 120) return;
+  last = t;
+  const s = STEPS[step];
+  // match the on-screen crop (object-fit: cover into a 3:4 box)
+  const box = $("cam").getBoundingClientRect(), ar = box.width / box.height, vr = vid.videoWidth / vid.videoHeight;
+  let sw = vid.videoWidth, sh = vid.videoHeight;
+  if (vr > ar) sw = sh * ar; else sh = sw / ar;
+  const sx = (vid.videoWidth - sw) / 2, sy = (vid.videoHeight - sh) / 2;
+  small.width = 300; small.height = Math.round(300 / ar);
+  sctx.drawImage(vid, sx, sy, sw, sh, 0, 0, small.width, small.height);
+  if (s.kind === "scan") { $("liveMsg").textContent = "Ready when you are."; clearOverlay(); return; }
+  const m = creases(sctx, small.width, small.height), tip = tipFor(m);
+  let colorAt, okCount = 0;
+  if (s.kind === "palm") {
+    const score = (mirror) => ZONES.map((z) => coverage(m, zoneBox(z, m, mirror), z[5]));
+    const a = score(false), b = score(true), mirror = b.reduce((x, y) => x + y) > a.reduce((x, y) => x + y);
+    const ok = (mirror ? b : a).map((c) => c >= 0.6 && !tip), boxes = ZONES.map((z) => zoneBox(z, m, mirror));
+    okCount = ok.filter(Boolean).length;
+    colorAt = (x, y) => { const k = boxes.findIndex(([x0, x1, y0, y1]) => x >= x0 && x < x1 && y >= y0 && y < y1); return k < 0 ? null : ok[k] ? GREEN : RED; };
+    $("livebar").innerHTML = ZONES.map((z, i) => `<span><i class="dot" style="background:${ok[i] ? "#3ddc84" : "#ff4d4d"}"></i>${z[0]}</span>`).join("");
+    $("liveMsg").textContent = tip || (okCount === ZONES.length ? "All main lines readable. Take the photo!" : `${okCount} of ${ZONES.length} lines readable. Flatten your hand or angle the light.` + (okCount === 3 && !ok[3] ? " (A missing fate line is normal.)" : ""));
+  } else {
+    let strong = 0; for (let i = 0; i < m.v.length; i++) if (m.v[i] > 0.5) strong++;
+    const ok = !tip && strong / m.v.length > 0.02;
+    colorAt = () => (ok ? GREEN : RED);
+    $("liveMsg").textContent = tip || (ok ? "Fine lines readable. Take the photo!" : "Not clear yet: move a little closer or angle the light.");
+  }
+  drawOverlay(m, colorAt);
+}
+const over = $("overlay");
+function clearOverlay() { over.getContext("2d").clearRect(0, 0, over.width, over.height); }
+function drawOverlay(m, colorAt) {
+  over.width = m.w; over.height = m.h;
+  const ctx = over.getContext("2d"), img = ctx.createImageData(m.w, m.h), d = img.data;
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+    const i = y * m.w + x, v = m.v[i];
+    if (v < 0.35) continue;
+    const c = colorAt(x, y); if (!c) continue;
+    d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = Math.min(255, v * 300);
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+// Full-resolution still from the camera, cropped like the screen, then line-enhanced.
+function grab(max) {
+  const vid = $("video"), box = $("cam").getBoundingClientRect(), ar = box.width / box.height, vr = vid.videoWidth / vid.videoHeight;
+  let sw = vid.videoWidth, sh = vid.videoHeight;
+  if (vr > ar) sw = sh * ar; else sh = sw / ar;
+  const scale = Math.min(1, max / Math.max(sw, sh)), c = document.createElement("canvas");
+  c.width = Math.round(sw * scale); c.height = Math.round(sh * scale);
+  const ctx = c.getContext("2d", {willReadFrequently: true});
+  ctx.drawImage(vid, (vid.videoWidth - sw) / 2, (vid.videoHeight - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+  return {ctx, c};
+}
+const toBlob = (c) => new Promise((r) => c.toBlob(r, "image/jpeg", 0.92));
+
+$("shoot").onclick = async () => {
+  const s = STEPS[step], vid = $("video");
+  if (!vid.videoWidth) return;
+  $("shoot").disabled = true;
+  try {
+    if (s.kind === "scan") {
+      scanning = true; sweep = [];
+      const t0 = Date.now();
+      while (Date.now() - t0 < 8000) {
+        const sec = Math.floor((Date.now() - t0) / 2000);
+        $("liveMsg").textContent = ["Show your palm…", "Turn to the little-finger edge…", "Keep turning to the back…", "Now the thumb side…"][sec] || "";
+        const {c} = grab(1200); sweep.push(await toBlob(c));
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      scanning = false;
+      showStep(step + 1);
+    } else {
+      const {ctx, c} = grab(2000);
+      enhance(ctx, c.width, c.height);
+      const blob = await toBlob(c);
+      if (s.kind === "palm") { palm = blob; closeups = []; sweep = []; }
+      else closeups[s.i] = blob;
+      showStep(step + 1);
+    }
+  } finally { $("shoot").disabled = false; scanning = false; }
+};
+$("camSkip").onclick = () => showStep(step + 1);
+$("camBack").onclick = () => (step === 0 ? go("home") : showStep(step - 1));
+$("start").onclick = () => {
+  if (!navigator.mediaDevices?.getUserMedia) { $("homeStatus").textContent = "This browser can't show a live camera. Open this page in Safari or Chrome."; return; }
+  showStep(0);
+};
+$("again").onclick = () => go("home");
+
+// ---- Reading (server does the AI part) ----
+const list = (a) => Array.isArray(a) ? a : [];
+function lineCard(l) {
+  const hidden = l.visibility === "not_visible";
+  return `<div class="card"><div class="row"><h3>${esc(l.name)}</h3><span class="badge${hidden ? " dim" : ""}">${esc(VIS[l.visibility] || l.visibility)}</span></div>${hidden ? "" : `<p class="obs">${esc(l.observation)}</p>`}<p>${esc(l.meaning)}</p></div>`;
+}
+function section(title, items) { return items ? `<h2>${title}</h2>${items}` : ""; }
+function render(r, scroll = true) {
+  drawLines(r);
+  const shape = r.hand_shape || {};
+  const el = shape.element && shape.element !== "unknown" ? shape.element[0].toUpperCase() + shape.element.slice(1) : "";
+  $("result").innerHTML =
+    `<h2>Your reading</h2>` +
+    (r.first && !r.summary ? `<div class="card summary"><h3>First glance</h3><p>${esc(r.first)}</p><p class="obs">The full reading is on its way…</p></div>` : "") +
+    (r.retake_advice ? `<p class="obs">Tip for next time: ${esc(r.retake_advice)}</p><br>` : "") +
+    (r.summary ? `<div class="card summary"><p>${esc(r.summary)}</p></div>` : "") +
+    (el ? section(`Hand shape: ${esc(el)}`, `<div class="card"><p>${esc(shape.meaning)}</p></div>`) : "") +
+    section("Fingers and thumb", list(r.fingers).map((f) => `<div class="card"><h3>${esc(f.feature)}</h3><p>${esc(f.meaning)}</p></div>`).join("")) +
+    section("Major lines", list(r.major_lines).map(lineCard).join("")) +
+    section("Fine lines", list(r.minor_lines).map(lineCard).join("") + (list(r.unseen).length ? `<div class="card"><p class="obs">Not seen in this photo: ${esc(r.unseen.join(", "))}</p></div>` : "")) +
+    section("Special marks", list(r.markings).map((m) => `<div class="card"><h3>${esc(m.type)}</h3><p class="obs">${esc(m.location)}</p><p>${esc(m.meaning)}</p></div>`).join("")) +
+    section("Mounts", list(r.mounts).map((m) => `<div class="card"><div class="row"><h3>Mount of ${esc(String(m.name || "").replace(/^mount of /i, ""))}</h3><span class="badge${m.prominence === "flat" ? " dim" : ""}">${esc(m.prominence)}</span></div><p>${esc(m.meaning)}</p></div>`).join("")) +
+    (r.tradition_note ? section("Across traditions", `<div class="card"><p>${esc(r.tradition_note)}</p></div>`) : "") +
+    (r.timing ? `<p class="disclaimer">${esc(r.timing)}</p>` : "");
+  $("result").hidden = false;
+  if (scroll) $("result").scrollIntoView({behavior: "smooth", block: "start"});
+}
+
+// Line overlay: Claude returns each visible line as points (0-1000) on the whole-palm image.
+const LINE_COLORS = {major: "#e8c27a", minor: "#ff9bb8"};
+function drawLines(r) {
+  const img = $("photo"), svg = $("lines");
+  if (!img.naturalWidth) return;
+  const H = 1000 * img.naturalHeight / img.naturalWidth;
+  svg.setAttribute("viewBox", `0 0 1000 ${H}`);
+  const items = [...list(r.major_lines).map((l) => ["major", l]), ...list(r.minor_lines).map((l) => ["minor", l])]
+    .filter(([, l]) => Array.isArray(l.path) && l.path.length >= 2 && l.visibility !== "not_visible");
+  svg.innerHTML = items.map(([kind, l]) => {
+    const pts = l.path.map((p) => [Math.max(0, Math.min(1000, Number(p[0]) || 0)), Math.max(0, Math.min(1000, Number(p[1]) || 0)) * H / 1000]);
+    const d = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(0)} ${p[1].toFixed(0)}`).join(" ");
+    const mid = pts[Math.floor(pts.length / 2)];
+    const c = LINE_COLORS[kind];
+    return `<path d="${d}" fill="none" stroke="${c}" stroke-width="${kind === "major" ? 7 : 4}" stroke-linecap="round" stroke-linejoin="round" opacity=".9" ${l.visibility === "faint" ? 'stroke-dasharray="14 10"' : ""}/>` +
+      `<text x="${mid[0].toFixed(0)}" y="${(mid[1] - 12).toFixed(0)}" fill="${c}" text-anchor="middle">${esc(l.name)}</text>`;
+  }).join("");
+  svg.hidden = !items.length || $("vLines").getAttribute("aria-pressed") !== "true";
+}
+
+$("vLines").onclick = () => { const on = $("vLines").getAttribute("aria-pressed") !== "true"; $("vLines").setAttribute("aria-pressed", String(on)); $("lines").hidden = !on || !$("lines").innerHTML; };
+
+async function read() {
+  go("reading");
+  $("result").hidden = true; $("again").hidden = true; $("stage").hidden = false;
+  $("photo").src = URL.createObjectURL(palm);
+  await new Promise((r) => ($("photo").complete ? r() : ($("photo").onload = r)));
+  $("stage").style.aspectRatio = `${$("photo").naturalWidth} / ${$("photo").naturalHeight}`;
+  let i = 0; $("status").classList.remove("error"); $("status").textContent = LOADING[0];
+  const ticker = setInterval(() => ($("status").textContent = LOADING[++i % LOADING.length]), 4000);
+  const body = new FormData();
+  body.append("tradition", settings.tradition);
+  body.append("handRole", settings.hand);
+  body.append("speed", settings.speed);
+  body.append("photo", palm, "palm.jpg");
+  closeups.forEach((b, k) => b && body.append("closeup", b, `${REGIONS[k][0]} (${REGIONS[k][1]})`));
+  sweep.forEach((b, k) => body.append("sweep", b, `sweep-${k}.jpg`));
+  try {
+    const res = await fetch("/reading", {method: "POST", body, headers: {"x-access-code": store.get("palm.code", "")}});
+    const r = await res.json().catch(() => null);
+    if (res.status === 401) { clearInterval(ticker); go("code"); return; }
+    if (!res.ok || !r) throw new Error(r?.error || "Something went wrong. Please try again.");
+    if (r.is_readable_palm === false) throw new Error("Let's try another photo. " + (r.retake_advice || ""));
+    $("status").textContent = "";
+    history = [{at: new Date().toISOString(), tradition: settings.tradition, r}, ...history].slice(0, 20);
+    store.set("palm.history", history);
+    render(r); renderHistory();
+  } catch (e) {
+    $("status").textContent = e.message; $("status").classList.add("error");
+  } finally {
+    clearInterval(ticker); $("again").hidden = false;
+  }
+}
+function renderHistory() {
+  $("history").hidden = history.length === 0;
+  $("historyList").innerHTML = history.map((h, i) => `<button type="button" data-i="${i}"><small>${esc(new Date(h.at).toLocaleString())} · ${esc(TRAD_LABEL[h.tradition] || "")}</small>${esc(String(h.r?.summary || "").slice(0, 120))}…</button>`).join("");
+}
+$("historyList").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const h = history[Number(b.dataset.i)];
+  go("reading"); $("stage").hidden = true; $("again").hidden = false; $("status").textContent = "";
+  render({...h.r, major_lines: list(h.r.major_lines).map(({path, ...l}) => l), minor_lines: list(h.r.minor_lines).map(({path, ...l}) => l)});
+};
+$("codeForm").onsubmit = (e) => { e.preventDefault(); store.set("palm.code", $("codeInput").value.trim()); read(); };
+renderHistory();
+}
+</script>
+</body>
+</html>

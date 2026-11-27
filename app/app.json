@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "Palm",
+    "slug": "palm-reader",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": false
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#1a1230",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "backgroundColor": "#1a1230",
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Palm uses the camera to photograph your palm for your reading. Photos are not stored.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Palm lets you choose a photo of your palm for your reading. Photos are not stored."
+        }
+      ]
+    ]
+  }
+}
