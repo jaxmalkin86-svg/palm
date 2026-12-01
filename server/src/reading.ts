@@ -1,3 +1,4 @@
+import { findApiKey } from "./apikey.js";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { readFileSync } from "node:fs";
@@ -97,7 +98,8 @@ Tone and safety (these override any traditional meaning in the reference):
 
 const SYSTEM = `${RULES}\n\n<palmistry_reference>\n${REFERENCE}\n</palmistry_reference>`;
 
-const client = new Anthropic();
+const found = findApiKey();
+const client = new Anthropic({ apiKey: found?.key ?? null });
 
 const TRADITION_LABEL = { western: "Western", indian: "Indian (Samudrika)", chinese: "Chinese (shou xiang)" };
 const HAND_LABEL = {

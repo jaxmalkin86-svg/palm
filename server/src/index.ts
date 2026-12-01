@@ -5,6 +5,7 @@ import sharp from "sharp";
 import { fileURLToPath } from "node:url";
 import { HandRole, readPalm, ReadingError, Speed, Tradition } from "./reading.js";
 import { pickSweepFrames } from "./sweep.js";
+import { findApiKey, keyVarNames } from "./apikey.js";
 
 // Photos stay in memory only: never written to disk, discarded after the reading.
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
@@ -22,7 +23,16 @@ app.use(
 
 // Open /health in a browser to check the server is set up (never shows the key itself).
 app.get("/health", (_req, res) => {
-  res.json({ ok: true, version: "2.2", ai_key_set: Boolean(process.env.ANTHROPIC_API_KEY?.trim()), access_code_set: Boolean(ACCESS_CODE) });
+  const k = findApiKey();
+  res.json({
+    ok: true,
+    version: "2.3",
+    ai_key_set: Boolean(k),
+    ai_key_from: k?.from ?? null,
+    ai_key_looks_right: k ? k.key.startsWith("sk-ant-") : false,
+    key_like_variables: keyVarNames(),
+    access_code_set: Boolean(ACCESS_CODE),
+  });
 });
 
 const fields = upload.fields([
@@ -51,7 +61,7 @@ app.post("/reading", (req, res, next) => {
     res.status(400).json({ error: "Please attach a photo of your palm." });
     return;
   }
-  if (!process.env.ANTHROPIC_API_KEY?.trim()) {
+  if (!findApiKey()) {
     console.error("ANTHROPIC_API_KEY is not set on the server");
     res.status(503).json({ error: "The reader isn't set up yet: the server has no Claude API key. In Render, open the palm-reader service, tap Environment, and add ANTHROPIC_API_KEY." });
     return;
