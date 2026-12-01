@@ -288,67 +288,136 @@ async function showStep(i) {
   step = i;
   if (i >= STEPS.length) { read(); return; }
   const s = STEPS[i];
-  if (s.kind === "palm") { $("camTitle").textContent = "Whole palm"; $("camText").textContent = "Hold your palm up to the camera, fingers together, filling the dashed frame. Line your hand up with the coloured guide lines; each turns green when your real line matches it."; }
+  if (s.kind === "palm") { $("camTitle").textContent = "Whole palm"; $("camText").textContent = "Hold your open palm up to the camera. The app finds your hand and draws the palm lines on it; each one snaps onto your real line and turns green when it's found."; }
   else if (s.kind === "closeup") { const [n, w] = REGIONS[s.i]; $("camTitle").textContent = `Close-up ${s.i + 1} of ${REGIONS.length}: ${n}`; $("camText").textContent = `Hold the phone about 10 cm away so the ${w} fill the screen.`; }
   else { $("camTitle").textContent = "360 hand scan"; $("camText").textContent = "Tap the button, then slowly turn your hand all the way round for 8 seconds: palm, little-finger edge, back, thumb side."; }
   $("camSkip").hidden = s.kind === "palm";
-  $("frame").hidden = s.kind !== "palm";
+  $("frame").hidden = true;
   $("livebar").innerHTML = ""; $("liveMsg").textContent = "";
   go("camera");
   if (await startCamera()) tick();
 }
 
-// Guide lines, like a palmistry chart, for a palm facing the camera with the thumb on the LEFT
-// (mirrored when the thumb is on the right). Points are fractions of the camera view.
+// ---- Hand tracking + line snapping ----
+// MediaPipe finds the hand's joints in real time (on the phone, no AI credit). Guide lines are
+// placed on YOUR palm from those joints, then each one snaps onto the real crease nearest to it.
+let landmarker = null, lmLoading = null;
+function loadHands() {
+  lmLoading ??= (async () => {
+    const {FilesetResolver, HandLandmarker} = await import("/mediapipe/vision_bundle.mjs");
+    const files = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
+    const opts = (delegate) => ({baseOptions: {modelAssetPath: "/mediapipe/hand_landmarker.task", delegate}, runningMode: "VIDEO", numHands: 1});
+    try { landmarker = await HandLandmarker.createFromOptions(files, opts("GPU")); }
+    catch { landmarker = await HandLandmarker.createFromOptions(files, opts("CPU")); }
+  })().catch(() => { landmarker = null; });
+  return lmLoading;
+}
+// Palm chart, in palm coordinates: u runs across from the index-finger side (0) to the
+// little-finger side (1), v runs down from the finger bases (0) to the wrist (1).
 const GUIDES = [
-  ["Life line", "#7fcf8f", [[0.30, 0.47], [0.44, 0.52], [0.55, 0.61], [0.55, 0.73], [0.43, 0.85]]],
-  ["Head line", "#f4a46a", [[0.28, 0.45], [0.41, 0.47], [0.58, 0.53], [0.85, 0.61]]],
-  ["Heart line", "#e86aa8", [[0.44, 0.40], [0.58, 0.47], [0.71, 0.51], [0.84, 0.54]]],
-  ["Fate line", "#7a8ee0", [[0.58, 0.58], [0.61, 0.68], [0.63, 0.82]]],
-  ["Sun line", "#f2dc6b", [[0.70, 0.62], [0.70, 0.83]]],
+  ["Life line", "#7fcf8f", [[0.03, 0.17], [0.22, 0.30], [0.34, 0.50], [0.34, 0.72], [0.24, 0.97]]],
+  ["Head line", "#f4a46a", [[0.0, 0.14], [0.22, 0.19], [0.51, 0.31], [0.92, 0.47]]],
+  ["Heart line", "#e86aa8", [[0.27, 0.04], [0.51, 0.17], [0.73, 0.25], [0.97, 0.30]]],
+  ["Fate line", "#7a8ee0", [[0.55, 0.95], [0.54, 0.65], [0.52, 0.38]]],
+  ["Sun line", "#f2dc6b", [[0.76, 0.92], [0.75, 0.50]]],
 ];
-// Points every few pixels along a guide, each with its direction (unit tangent).
-function guideSamples(pts, m, mirror) {
-  const P = pts.map(([x, y]) => [(mirror ? 1 - x : x) * m.w, y * m.h]), out = [];
+// Palm corners from the joints: index knuckle (5), little-finger knuckle (17), wrist (0).
+function palmFrame(lm) {
+  const A = lm[5], B = lm[17], W = lm[0];
+  const D = [W[0] + (A[0] - B[0]) * 0.42, W[1] + (A[1] - B[1]) * 0.42], C = [W[0] + (B[0] - A[0]) * 0.42, W[1] + (B[1] - A[1]) * 0.42];
+  return (u, v) => {
+    const tx = A[0] + (B[0] - A[0]) * u, ty = A[1] + (B[1] - A[1]) * u, bx = D[0] + (C[0] - D[0]) * u, by = D[1] + (C[1] - D[1]) * u;
+    return [tx + (bx - tx) * v, ty + (by - ty) * v];
+  };
+}
+// Points along a guide (in crop pixels), each with its unit tangent.
+function samplePath(P, step) {
+  const out = [];
   for (let i = 0; i < P.length - 1; i++) {
-    const [ax, ay] = P[i], [bx, by] = P[i + 1], len = Math.hypot(bx - ax, by - ay), n = Math.max(2, Math.round(len / 6));
+    const [ax, ay] = P[i], [bx, by] = P[i + 1], len = Math.hypot(bx - ax, by - ay) || 1, n = Math.max(2, Math.round(len / step));
     for (let k = 0; k < n; k++) out.push([ax + (bx - ax) * k / n, ay + (by - ay) * k / n, (bx - ax) / len, (by - ay) / len]);
   }
   return out;
 }
-// A guide "lines up" when a real crease runs alongside it: for each point, look a short way
-// either side of the guide for a crease running in the same direction.
-function lineUp(m, samples) {
+// Look either side of each guide point for a crease running the same way; the line follows
+// the creases it finds, and "found" is the share of the guide that found one.
+function snap(m, samples, R) {
   const at = (x, y) => m.v[Math.min(m.h - 1, Math.max(0, Math.round(y))) * m.w + Math.min(m.w - 1, Math.max(0, Math.round(x)))];
-  const R = Math.round(Math.min(m.w, m.h) * 0.04), L = 5;
-  let hit = 0;
+  const L = 4, offs = [];
+  let found = 0;
   for (const [x, y, tx, ty] of samples) {
+    let best = 0, bo = null;
     for (let o = -R; o <= R; o++) {
       const cx = x - ty * o, cy = y + tx * o; let t = 0;
       for (let k = -L; k <= L; k++) t += at(cx + tx * k, cy + ty * k);
-      if (t / (2 * L + 1) > 0.33) { hit++; break; }
+      t /= 2 * L + 1;
+      if (t > best) { best = t; bo = o; }
     }
+    if (best > 0.26) { found++; offs.push(bo); } else offs.push(null);
   }
-  return samples.length ? hit / samples.length : 0;
+  // fill gaps from neighbours, then smooth so the drawn line stays calm
+  let lastO = 0; const filled = offs.map((o) => (o == null ? lastO : (lastO = o)));
+  const smooth = filled.map((_, i) => { let t = 0, n = 0; for (let k = -3; k <= 3; k++) if (filled[i + k] != null) { t += filled[i + k]; n++; } return t / n; });
+  const path = samples.map(([x, y, tx, ty], i) => [x - ty * smooth[i], y + tx * smooth[i]]);
+  return {frac: samples.length ? found / samples.length : 0, path};
 }
-function drawGuides(m, mirror, ok) {
-  const ctx = over.getContext("2d"), sc = m.w / 300;
+const greenUntil = GUIDES.map(() => 0);
+const handCanvas = document.createElement("canvas"), hctx = handCanvas.getContext("2d", {willReadFrequently: true});
+let lastLm = null, lostAt = 0;
+
+function palmTick(vid, view, now) {
+  const {sx, sy, sw, sh} = view;
+  let lm = null;
+  if (landmarker) {
+    try {
+      const res = landmarker.detectForVideo(vid, now);
+      if (res.landmarks?.[0]) lm = res.landmarks[0].map((p) => [p.x * vid.videoWidth, p.y * vid.videoHeight]);
+    } catch {}
+  }
+  if (lm) { lastLm = lm; lostAt = 0; } else if (lastLm && !lostAt) lostAt = now;
+  if (!lm && lastLm && now - lostAt < 400) lm = lastLm; // ride over a dropped frame
+  const ctx = over.getContext("2d"), box = $("cam").getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  over.width = Math.round(box.width * dpr); over.height = Math.round(box.height * dpr);
+  ctx.clearRect(0, 0, over.width, over.height);
+  if (!lm) {
+    $("livebar").innerHTML = "";
+    $("liveMsg").textContent = landmarker ? "Hold your open palm up to the camera." : lmLoading ? "Starting hand tracking…" : "Hand tracking isn't available on this phone. You can still take the photo.";
+    return;
+  }
+  const P = palmFrame(lm);
+  // crop the palm area from the camera at good resolution for crease detection
+  const corners = [P(0, 0), P(1, 0), P(0, 1), P(1, 1)];
+  let x0 = Math.min(...corners.map((c) => c[0])), x1 = Math.max(...corners.map((c) => c[0])), y0 = Math.min(...corners.map((c) => c[1])), y1 = Math.max(...corners.map((c) => c[1]));
+  const pad = 0.12 * Math.max(x1 - x0, y1 - y0);
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(vid.videoWidth, x1 + pad); y1 = Math.min(vid.videoHeight, y1 + pad);
+  const k = 360 / Math.max(x1 - x0, y1 - y0);
+  handCanvas.width = Math.max(8, Math.round((x1 - x0) * k)); handCanvas.height = Math.max(8, Math.round((y1 - y0) * k));
+  hctx.drawImage(vid, x0, y0, x1 - x0, y1 - y0, 0, 0, handCanvas.width, handCanvas.height);
+  const m = creases(hctx, handCanvas.width, handCanvas.height), tip = tipFor(m);
+  const palmW = Math.hypot(lm[17][0] - lm[5][0], lm[17][1] - lm[5][1]) * k, R = Math.max(6, Math.round(palmW * 0.11));
+  const toCrop = ([x, y]) => [(x - x0) * k, (y - y0) * k];
+  const toView = ([x, y]) => [((x / k + x0 - sx) / sw) * over.width, ((y / k + y0 - sy) / sh) * over.height];
+  const ok = [];
   GUIDES.forEach(([name, color, pts], i) => {
-    const P = pts.map(([x, y]) => [(mirror ? 1 - x : x) * m.w, y * m.h]);
+    const {frac, path} = snap(m, samplePath(pts.map(([u, v]) => toCrop(P(u, v))), 4), R);
+    if (!tip && frac >= (i >= 3 ? 0.55 : 0.42)) greenUntil[i] = now + 900; // stays green briefly so it doesn't flicker
+    ok[i] = now < greenUntil[i];
+    const V = (ok[i] ? path : pts.map(([u, v]) => toCrop(P(u, v)))).map(toView);
     ctx.save();
     ctx.lineCap = "round"; ctx.lineJoin = "round";
-    ctx.lineWidth = (ok[i] ? 6 : 4) * sc;
-    ctx.strokeStyle = ok[i] ? "#3ddc84" : color;
-    ctx.globalAlpha = ok[i] ? 0.95 : 0.75;
-    ctx.setLineDash(ok[i] ? [] : [10 * sc, 8 * sc]);
-    ctx.beginPath(); P.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+    ctx.lineWidth = (ok[i] ? 6 : 4) * dpr; ctx.strokeStyle = ok[i] ? "#3ddc84" : color;
+    ctx.globalAlpha = ok[i] ? 0.95 : 0.8; ctx.setLineDash(ok[i] ? [] : [9 * dpr, 7 * dpr]);
+    ctx.beginPath(); V.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
     ctx.setLineDash([]); ctx.globalAlpha = 1;
-    ctx.font = `600 ${11 * sc}px Karla, sans-serif`; ctx.textAlign = "center";
-    ctx.lineWidth = 3 * sc; ctx.strokeStyle = "rgba(20,12,40,.8)"; ctx.fillStyle = ok[i] ? "#3ddc84" : color;
-    const [lx, ly] = P[P.length - 1], label = (ok[i] ? "✓ " : "") + name;
-    ctx.strokeText(label, lx, ly + 14 * sc); ctx.fillText(label, lx, ly + 14 * sc);
+    ctx.font = `600 ${12 * dpr}px Karla, sans-serif`; ctx.textAlign = "center";
+    ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(20,12,40,.8)"; ctx.fillStyle = ok[i] ? "#3ddc84" : color;
+    const [lx, ly] = V[V.length - 1], label = (ok[i] ? "✓ " : "") + name;
+    ctx.strokeText(label, lx, ly + 15 * dpr); ctx.fillText(label, lx, ly + 15 * dpr);
     ctx.restore();
   });
+  const main = ok.slice(0, 3).filter(Boolean).length;
+  $("livebar").innerHTML = GUIDES.map(([n, c], i) => `<span><i class="dot" style="background:${ok[i] ? "#3ddc84" : c}"></i>${n}${ok[i] ? " ✓" : ""}</span>`).join("");
+  $("liveMsg").textContent = tip || (main === 3 ? "Life, head and heart lines found. Take the photo!" : `${main} of 3 main lines found. Hold still, palm flat, with light from one side.`);
 }
 
 // The live overlay: about 8 times a second, analyse a small copy of the camera frame.
@@ -368,23 +437,10 @@ function tick(t = 0) {
   small.width = 300; small.height = Math.round(300 / ar);
   sctx.drawImage(vid, sx, sy, sw, sh, 0, 0, small.width, small.height);
   if (s.kind === "scan") { $("liveMsg").textContent = "Ready when you are."; clearOverlay(); return; }
+  if (s.kind === "palm") { palmTick(vid, {sx, sy, sw, sh}, performance.now()); return; }
   const m = creases(sctx, small.width, small.height), tip = tipFor(m);
   let colorAt, okCount = 0;
-  if (s.kind === "palm") {
-    // Try the guides both ways round (left or right hand) and keep the better fit.
-    const score = (mirror) => GUIDES.map(([, , pts]) => lineUp(m, guideSamples(pts, m, mirror)));
-    const a = score(false), b = score(true), mirror = b.reduce((x, y) => x + y) > a.reduce((x, y) => x + y);
-    // Fate and sun guides sit close to the life line, so they need a stronger match.
-    const ok = (mirror ? b : a).map((c, i) => c >= (i >= 3 ? 0.7 : 0.55) && !tip);
-    okCount = ok.slice(0, 3).filter(Boolean).length;
-    drawOverlay(m, () => [255, 255, 255]);
-    drawGuides(m, mirror, ok);
-    $("livebar").innerHTML = GUIDES.map(([n, c], i) => `<span><i class="dot" style="background:${ok[i] ? "#3ddc84" : c}"></i>${n}${ok[i] ? " ✓" : ""}</span>`).join("");
-    $("liveMsg").textContent = tip || (okCount === 3
-      ? "Life, head and heart lines line up. Take the photo!"
-      : "Move your hand until the guide lines turn green: fill the dashed frame, fingers together.") + (!tip ? " Fate and sun lines are often faint or missing, so they may stay coloured." : "");
-    return;
-  } else {
+  {
     let strong = 0; for (let i = 0; i < m.v.length; i++) if (m.v[i] > 0.5) strong++;
     const ok = !tip && strong / m.v.length > 0.02;
     colorAt = () => (ok ? GREEN : RED);
@@ -449,6 +505,7 @@ $("camSkip").onclick = () => showStep(step + 1);
 $("camBack").onclick = () => (step === 0 ? go("home") : showStep(step - 1));
 $("start").onclick = () => {
   if (!navigator.mediaDevices?.getUserMedia) { $("homeStatus").textContent = "This browser can't show a live camera. Open this page in Safari or Chrome."; return; }
+  loadHands();
   showStep(0);
 };
 $("again").onclick = () => go("home");
