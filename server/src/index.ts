@@ -11,7 +11,14 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 
 const app = express();
 
 // The live-camera web app (public/index.html) is served from the same server.
-app.use(express.static(fileURLToPath(new URL("../public", import.meta.url))));
+app.use(
+  express.static(fileURLToPath(new URL("../public", import.meta.url)), {
+    // Always fetch the newest app page, so phones never keep an old version.
+    setHeaders: (res, path) => {
+      if (path.endsWith(".html")) res.setHeader("Cache-Control", "no-cache, must-revalidate");
+    },
+  }),
+);
 
 app.get("/health", (_req, res) => {
   res.json({ ok: true });
