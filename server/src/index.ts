@@ -20,8 +20,9 @@ app.use(
   }),
 );
 
+// Open /health in a browser to check the server is set up (never shows the key itself).
 app.get("/health", (_req, res) => {
-  res.json({ ok: true });
+  res.json({ ok: true, version: "2.2", ai_key_set: Boolean(process.env.ANTHROPIC_API_KEY?.trim()), access_code_set: Boolean(ACCESS_CODE) });
 });
 
 const fields = upload.fields([
@@ -50,6 +51,11 @@ app.post("/reading", (req, res, next) => {
     res.status(400).json({ error: "Please attach a photo of your palm." });
     return;
   }
+  if (!process.env.ANTHROPIC_API_KEY?.trim()) {
+    console.error("ANTHROPIC_API_KEY is not set on the server");
+    res.status(503).json({ error: "The reader isn't set up yet: the server has no Claude API key. In Render, open the palm-reader service, tap Environment, and add ANTHROPIC_API_KEY." });
+    return;
+  }
   try {
     // The palm close-up keeps high resolution for fine lines; sweep views only need hand shape.
     const palmImage = await prepare(palm.buffer, 2000);
@@ -73,10 +79,11 @@ app.post("/reading", (req, res, next) => {
       res.status(503).json({ error: "Lots of people are getting readings right now. Please try again in a minute." });
     } else if (err instanceof Anthropic.APIError) {
       console.error("Claude API error", err.status, err.message);
-      res.status(502).json({ error: "The palm reader is unavailable right now. Please try again." });
+      res.status(502).json({ error: explainApiError(err) });
     } else {
       console.error(err);
-      res.status(500).json({ error: "Something went wrong reading that photo." });
+      const msg = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: `Something went wrong reading that photo (${msg.slice(0, 120)}). Please try again.` });
     }
   }
 });
@@ -100,4 +107,20 @@ function parseTraced(raw: unknown) {
   } catch {
     return [];
   }
+}
+
+// Plain-language reasons, so whoever runs the app knows what to fix.
+function explainApiError(err: InstanceType<typeof Anthropic.APIError>) {
+  const text = `${err.message}`.toLowerCase();
+  if (err instanceof Anthropic.AuthenticationError)
+    return "The server's Claude API key was rejected. In Render, check ANTHROPIC_API_KEY under Environment (make a new key in the Claude Console if needed).";
+  if (err instanceof Anthropic.PermissionDeniedError) return "The Claude API key isn't allowed to use this model. Check the key's workspace in the Claude Console.";
+  if (text.includes("credit") || text.includes("billing") || err.status === 402)
+    return "The Claude account is out of credit. Add credit in the Claude Console under Billing, then try again.";
+  if (err instanceof Anthropic.NotFoundError) return "The reading model wasn't found for this API key. Please let the app's developer know.";
+  if (err instanceof Anthropic.APIConnectionTimeoutError) return "The reading took too long. Please try again with the Fast reading style.";
+  if (err instanceof Anthropic.APIConnectionError) return "The server couldn't reach Claude. Please try again in a minute.";
+  if (err.status === 413 || text.includes("too large")) return "The photos were too large to send. Please try again.";
+  if (err.status === 529 || err.status === 503) return "Claude is very busy right now. Please try again in a minute.";
+  return `The palm reader couldn't finish (error ${err.status ?? "unknown"}). Please try again.`;
 }
