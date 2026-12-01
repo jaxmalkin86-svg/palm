@@ -3,137 +3,226 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Palm</title>
+<meta name="theme-color" content="#0b0817">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Palm · Palm reading</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Karla:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-
-/* VOICE: a palm reader's parlour at night: quiet, warm, a little ceremonial.
-   IDEA: the page behaves like a reader's card laid on velvet: the palm chart first, then the reading dealt out line by line.
-   PICTURE: a gold-line drawing of an open palm with the major and fine lines traced; it becomes your photo once taken.
-   COLOUR and TYPE: deep plum ground, gold lines, rose accent; Cormorant Garamond titles, Karla text.
-   LAYOUT: one column on phones: title, palm picture, choices, button; reading cards below. */
-:root{color-scheme:light dark;--bg:light-dark(#f6efe4,#1a1230);--card:light-dark(#fffaf2,#251a42);--line:light-dark(#e0d2bb,#3a2b63);--ink:light-dark(#2a1d3d,#f3ecff);--muted:light-dark(#6c5a80,#b7a9d6);--gold:light-dark(#9a6a12,#e8c27a);--rose:light-dark(#b3416a,#ff9bb8);--btn-ink:light-dark(#fffaf2,#1a1230)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Karla,system-ui,sans-serif;overflow-x:clip}
-.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:760px;margin:0 auto}
-h1,h2,h3{font-family:"Cormorant Garamond",Georgia,serif;margin:0;line-height:1.05;text-wrap:balance;color:var(--gold)}
-h1{font-size:clamp(36px,8vw,52px)}h2{font-size:30px;margin:28px 0 12px}h3{font-size:21px}
-p{margin:0}
-.lede{color:var(--muted);margin-top:8px;max-width:60ch}
-.stage{position:relative;margin:20px auto 0;width:min(100%,340px);aspect-ratio:3/4;border-radius:28px;background:radial-gradient(120% 90% at 50% 30%,color-mix(in oklab,var(--gold) 14%,var(--card)),var(--card));border:1px solid var(--line);overflow:hidden}
-.stage svg,.stage img{position:absolute;inset:0;width:100%;height:100%}
-.stage img,.stage canvas{object-fit:fill;position:absolute;inset:0;width:100%;height:100%}
-.stage.has-photo{border-radius:18px}
-#lines text{font:600 22px Karla,sans-serif;paint-order:stroke;stroke:rgba(20,12,40,.85);stroke-width:6px}
-.viewbar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
-.viewbar button[aria-pressed=true]{background:var(--gold);color:var(--btn-ink)}
-.legend{display:flex;gap:16px;justify-content:center;margin-top:10px;font-size:14px;color:var(--muted)}
-.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-inline-end:6px;vertical-align:middle}
-.lineok{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line)}
-.lineok b{font-weight:700}.ok{color:#2fbf71}.no{color:#ff4d4d}
-#checkCanvas{position:absolute;inset:0;width:100%;height:100%}
-.steps{display:flex;gap:6px;justify-content:center;margin-bottom:18px}
-.steps span{width:28px;height:6px;border-radius:3px;background:var(--line)}
-.steps span.on{background:var(--gold)}
-section[data-screen]>.lede{margin-bottom:4px}
-.stage #cuPreview{object-fit:cover}
-.regions{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
-.regions button{min-height:56px;text-align:start;padding:8px 12px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:500 14px/1.3 Karla,sans-serif;cursor:pointer}
-.regions button small{display:block;color:var(--muted);font-weight:400}
-.regions button.done{border-color:var(--gold)}
-.regions button.done::after{content:" ✓";color:var(--gold)}
-.stage .trace{stroke-dasharray:600;stroke-dashoffset:600;animation:draw 3s ease forwards}
-@keyframes draw{to{stroke-dashoffset:0}}
-@media (prefers-reduced-motion:reduce){.stage .trace{animation:none;stroke-dashoffset:0}}
-.choices{display:grid;gap:14px;margin-top:22px}
-.label{font-size:14px;color:var(--muted);margin-bottom:6px}
-.seg{display:flex;border:1px solid var(--line);border-radius:24px;overflow:hidden}
-.seg button{flex:1;min-height:44px;border:0;background:var(--card);color:var(--ink);font:500 15px Karla,sans-serif;cursor:pointer}
-.seg button[aria-pressed=true]{background:var(--gold);color:var(--btn-ink);font-weight:700}
-.go{display:flex;justify-content:center;margin-top:24px}
-.primary{min-height:52px;padding:0 36px;border-radius:30px;border:0;background:var(--gold);color:var(--btn-ink);font:700 18px Karla,sans-serif;cursor:pointer}
-.primary:disabled{opacity:.55}
-.ghost{min-height:44px;padding:0 18px;border-radius:24px;border:1px solid var(--line);background:transparent;color:var(--gold);font:500 15px Karla,sans-serif;cursor:pointer}
-button:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
-.tips{margin:18px 0 0;padding:14px 16px;border-radius:16px;background:var(--card);border:1px solid var(--line);font-size:15px}
-.tips li{margin:2px 0}
-.status{text-align:center;margin-top:16px;color:var(--muted);min-height:1.5em}
-.error{color:var(--rose)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px;display:grid;gap:6px}
-.card.summary{border-color:var(--gold);font-size:17px}
-.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.badge{font-size:13px;border:1px solid var(--gold);color:var(--gold);border-radius:12px;padding:1px 9px;white-space:nowrap}
-.badge.dim{border-color:var(--line);color:var(--muted)}
-.obs{color:var(--muted);font-style:italic;font-size:15px}
-.disclaimer{color:var(--muted);font-size:13px;text-align:center;margin-top:24px}
-.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:20px}
-.history button{width:100%;text-align:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px;color:var(--ink);font:15px Karla,sans-serif;cursor:pointer}
-.history small{display:block;color:var(--muted)}
+/* VOICE: a quiet, premium night ritual: confident, warm, never kitsch.
+   IDEA: an astrologer's chart. Fine gold rules, a star-dusted night ground, the palm as the map.
+   PICTURE: the five palm lines drawn in their own colours, on the logo and live on your hand.
+   COLOUR and TYPE: midnight violet ground, champagne gold accent, one success green; Cormorant Garamond for titles, Inter for UI.
+   LAYOUT: phone-first single column; the camera is full-screen with a glass control sheet. */
+:root{
+  --night:#0b0817;--deep:#130f24;--raise:#1b1631;--glass:rgba(19,15,36,.72);
+  --line:rgba(217,183,110,.18);--line-strong:rgba(217,183,110,.38);
+  --gold:#d9b76e;--gold-hi:#f3deaa;--ink:#f4efff;--muted:#a79ec6;--faint:#6f6890;
+  --green:#4ade80;--rose:#ff8fa3;
+  --life:#7fd69a;--head:#f5a86b;--heart:#ef7fb4;--fate:#8b9cf0;--sun:#f3dc72;
+  --r-lg:22px;--r-md:16px;--r-sm:12px;
+  --ease:cubic-bezier(.2,.7,.2,1);
+  color-scheme:dark;
+}
 [hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--night);color:var(--ink)}
+body{font:16px/1.55 Inter,system-ui,-apple-system,sans-serif;min-height:100dvh;overflow-x:clip;
+  background:
+    radial-gradient(1200px 600px at 80% -10%,rgba(120,90,200,.22),transparent 60%),
+    radial-gradient(900px 500px at -10% 30%,rgba(217,183,110,.08),transparent 60%),
+    var(--night);
+  -webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.55;
+  background-image:radial-gradient(1px 1px at 12% 18%,#fff8 50%,transparent 51%),radial-gradient(1px 1px at 72% 12%,#fff6 50%,transparent 51%),radial-gradient(1.2px 1.2px at 40% 64%,#fff5 50%,transparent 51%),radial-gradient(1px 1px at 88% 48%,#fff7 50%,transparent 51%),radial-gradient(1px 1px at 22% 82%,#fff5 50%,transparent 51%),radial-gradient(1px 1px at 58% 30%,#fff4 50%,transparent 51%),radial-gradient(1.3px 1.3px at 92% 86%,#fff6 50%,transparent 51%),radial-gradient(1px 1px at 6% 52%,#fff4 50%,transparent 51%)}
+h1,h2,h3{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;margin:0;line-height:1.08;text-wrap:balance}
+h1{font-size:clamp(40px,11vw,56px);letter-spacing:-.01em}
+h2{font-size:28px}
+h3{font-size:21px}
+p{margin:0}
+button{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold-hi);outline-offset:3px}
+.wrap{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 28px) 20px calc(env(safe-area-inset-bottom) + 32px)}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+[data-screen]:not([hidden]){animation:rise .5s var(--ease) both}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
-body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-.cam{position:relative;margin:16px auto 0;width:min(100%,420px);aspect-ratio:3/4;border-radius:20px;overflow:hidden;background:#000}
-.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.cam .frame{position:absolute;inset:6% 10%;border:2px dashed rgba(232,194,122,.7);border-radius:40px;pointer-events:none}
-.livebar{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;margin-top:10px;font-size:15px}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px;vertical-align:middle}
-.shutter{width:76px;height:76px;border-radius:50%;border:5px solid var(--gold);background:#fff;cursor:pointer}
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:0 28px;border-radius:999px;border:0;cursor:pointer;font-weight:600;font-size:16px;letter-spacing:.01em;transition:transform .15s var(--ease),opacity .2s}
+.btn:active{transform:scale(.97)}
+.btn-gold{background:linear-gradient(180deg,var(--gold-hi),var(--gold));color:#1a1206;box-shadow:0 10px 30px -10px rgba(217,183,110,.6),inset 0 1px 0 rgba(255,255,255,.5)}
+.btn-ghost{background:rgba(255,255,255,.04);color:var(--ink);border:1px solid var(--line)}
+.btn-block{width:100%}
+.btn:disabled{opacity:.5}
+.icon-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(255,255,255,.14);background:rgba(10,8,20,.45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);cursor:pointer}
+.text-btn{background:none;border:0;color:var(--gold);font-weight:500;padding:10px 12px;cursor:pointer;min-height:44px}
+
+/* home */
+.brand{display:flex;align-items:center;gap:10px;color:var(--gold);font-family:"Cormorant Garamond",serif;font-size:22px;font-weight:600}
+.hero{display:grid;justify-items:center;text-align:center;gap:16px;margin-top:18px}
+.sigil{width:min(62vw,250px);aspect-ratio:3/4;position:relative}
+.sigil::after{content:"";position:absolute;inset:8% 4%;border-radius:50%;background:radial-gradient(closest-side,rgba(217,183,110,.16),transparent);z-index:-1}
+.sigil path.ln{stroke-dasharray:400;stroke-dashoffset:400;animation:draw 2.4s var(--ease) forwards}
+.sigil path.ln:nth-of-type(3){animation-delay:.2s}.sigil path.ln:nth-of-type(4){animation-delay:.4s}.sigil path.ln:nth-of-type(5){animation-delay:.6s}.sigil path.ln:nth-of-type(6){animation-delay:.8s}
+@keyframes draw{to{stroke-dashoffset:0}}
+.hero p{color:var(--muted);max-width:34ch;font-size:17px}
+.panel{margin-top:28px;padding:18px;border-radius:var(--r-lg);background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.02));border:1px solid var(--line)}
+.field+.field{margin-top:16px}
+.field-label{font-size:13px;color:var(--muted);margin-bottom:8px}
+.seg{display:flex;padding:4px;border-radius:999px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.06)}
+.seg button{flex:1;min-height:40px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:14px;font-weight:500;cursor:pointer;transition:background .25s var(--ease),color .25s}
+.seg button[aria-pressed=true]{background:var(--raise);color:var(--gold-hi);box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 4px 14px -6px rgba(0,0,0,.6)}
+.cta{margin-top:22px}
+.status{text-align:center;margin-top:12px;color:var(--muted);min-height:1.4em;font-size:15px}
+.status.error{color:var(--rose)}
+.history{margin-top:34px}
+.history h2{font-size:24px;margin-bottom:12px}
+.history button{display:block;width:100%;text-align:start;padding:14px 16px;margin-bottom:10px;border-radius:var(--r-md);background:rgba(255,255,255,.03);border:1px solid var(--line);cursor:pointer}
+.history small{display:block;color:var(--gold);font-size:12px;margin-bottom:4px}
+.history span{color:var(--muted);font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.foot{margin-top:30px;text-align:center;color:var(--faint);font-size:12px;line-height:1.6}
+
+/* camera: full screen */
+.camera{position:fixed;inset:0;background:#000;z-index:5}
+.camera video,.camera canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam-top{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 16px 28px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:10px;background:linear-gradient(rgba(5,3,12,.75),transparent)}
+.cam-top .t{text-align:center}
+.cam-top .t small{display:block;color:var(--gold);font-size:12px;letter-spacing:.02em}
+.cam-top .t strong{font-family:"Cormorant Garamond",serif;font-size:22px;font-weight:600}
+.progress{grid-column:1/-1;height:3px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden;margin-top:8px}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold-hi));transition:width .5s var(--ease)}
+.sheet{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);padding:16px 16px 14px;border-radius:26px;background:var(--glass);backdrop-filter:blur(20px) saturate(1.2);-webkit-backdrop-filter:blur(20px) saturate(1.2);border:1px solid rgba(255,255,255,.08)}
+.sheet .hint{font-size:14px;color:var(--muted);text-align:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0 2px;min-height:30px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.06);font-size:12.5px;font-weight:500;color:var(--muted);transition:background .3s,color .3s}
+.chip i{width:8px;height:8px;border-radius:50%}
+.chip.ok{background:rgba(74,222,128,.16);color:#c9f7d8}
+.live-msg{text-align:center;font-size:15px;font-weight:500;margin-top:8px;min-height:1.5em}
+.live-msg.good{color:var(--green)}
+.controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin-top:10px}
+.controls .text-btn:last-child{justify-self:end}
+.shutter{width:74px;height:74px;border-radius:50%;border:0;padding:0;cursor:pointer;background:transparent;position:relative}
+.shutter::before{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid #fff}
+.shutter::after{content:"";position:absolute;inset:7px;border-radius:50%;background:#fff;transition:transform .15s var(--ease),background .3s}
+.shutter:active::after{transform:scale(.9)}
+.shutter.ready::before{border-color:var(--green);box-shadow:0 0 0 6px rgba(74,222,128,.18)}
 .shutter:disabled{opacity:.5}
-.big{font-size:19px;text-align:center;margin-top:10px;min-height:1.6em}
+
+/* access code */
+.code-form{display:grid;gap:12px;margin-top:20px}
+.code-form input{min-height:54px;font-size:17px;padding:0 18px;border-radius:var(--r-md);border:1px solid var(--line-strong);background:rgba(0,0,0,.3);color:var(--ink)}
+
+/* reading */
+.photo{position:relative;border-radius:var(--r-lg);overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 60px -30px rgba(0,0,0,.8);margin-top:8px}
+.photo img,.photo svg{display:block;width:100%;height:auto}
+.photo svg{position:absolute;inset:0;height:100%}
+.photo svg path{filter:drop-shadow(0 0 6px rgba(0,0,0,.5))}
+.photo .toggle{position:absolute;right:10px;bottom:10px;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(10,8,20,.6);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:13px;font-weight:500;cursor:pointer}
+.loader{display:grid;justify-items:center;gap:14px;margin:26px 0 8px;text-align:center}
+.orbit{width:56px;height:56px;border-radius:50%;border:1.5px solid var(--line);border-top-color:var(--gold-hi);animation:spin 1.1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.result{margin-top:26px}
+.result>*{animation:rise .6s var(--ease) both}
+.result>*:nth-child(2){animation-delay:.06s}.result>*:nth-child(3){animation-delay:.12s}.result>*:nth-child(4){animation-delay:.18s}.result>*:nth-child(n+5){animation-delay:.24s}
+.eyebrow{color:var(--gold);font-size:13px;font-weight:500}
+.summary{padding:22px;border-radius:var(--r-lg);background:linear-gradient(160deg,rgba(217,183,110,.14),rgba(217,183,110,.03) 60%);border:1px solid var(--line-strong)}
+.summary p{font-family:"Cormorant Garamond",serif;font-size:22px;line-height:1.35;margin-top:8px}
+.sec{margin-top:30px}
+.sec-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.sec-head h2{font-size:26px;white-space:nowrap}
+.sec-head::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line-strong),transparent)}
+.card{position:relative;padding:16px 16px 16px 20px;border-radius:var(--r-md);background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);margin-bottom:10px;display:grid;gap:6px;overflow:hidden}
+.card::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--accent,var(--line-strong))}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.card h3{font-size:20px}
+.card p{color:#ddd6f3;font-size:15px}
+.obs{color:var(--muted)!important;font-size:14px!important;font-style:italic}
+.badge{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;background:rgba(217,183,110,.12);color:var(--gold-hi);white-space:nowrap}
+.badge.dim{background:rgba(255,255,255,.06);color:var(--faint)}
+.tip{padding:12px 14px;border-radius:var(--r-sm);background:rgba(255,143,163,.08);border:1px solid rgba(255,143,163,.2);color:#ffd0da;font-size:14px;margin-bottom:12px}
+.disclaimer{text-align:center;color:var(--faint);font-size:12px;margin-top:22px}
+.actions{display:grid;gap:10px;margin-top:24px}
 </style>
 </head>
 <body>
-<main class="band">
-  <nav class="steps" id="steps" hidden aria-label="Progress"></nav>
 
-  <section data-screen="home">
-    <h1>Read my palm</h1>
-    <p class="lede">Aim your camera at your palm and watch your lines light up: green when they're readable, red when they're not clear yet. Then get a reading of every line, down to the finest ones.</p>
-    <div class="choices">
-      <div><div class="label">Tradition</div><div class="seg" id="tradition"></div></div>
-      <div><div class="label">Which hand</div><div class="seg" id="hand"></div></div>
-      <div><div class="label">Reading style</div><div class="seg" id="speed"></div></div>
+<section data-screen="home" class="wrap">
+  <div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M7 21c-1-3-3-5-4-8-.4-1.2.9-2 1.8-1L7 14V5.5a1.3 1.3 0 0 1 2.6 0V11l.4-7a1.3 1.3 0 0 1 2.6 0l.2 7 .9-6a1.3 1.3 0 0 1 2.6.3L15.6 12l1.6-3.6a1.3 1.3 0 0 1 2.4 1L17.5 17c-.6 2-1 3-1.5 4"/></svg>Palm</div>
+  <div class="hero">
+    <div class="sigil" aria-hidden="true">
+      <svg viewBox="0 0 300 400" width="100%" height="100%">
+        <path fill="none" stroke="rgba(217,183,110,.55)" stroke-width="1.6" stroke-linejoin="round" d="M95 382 C80 322 70 292 62 252 C55 217 40 192 30 162 C24 142 40 134 52 148 C64 164 74 184 84 202 L86 112 C86 94 108 94 108 112 L112 192 L118 72 C118 54 142 54 142 72 L144 188 L156 82 C158 64 182 66 180 84 L176 194 L196 120 C200 104 222 108 218 126 L204 232 C200 272 210 302 208 332 C206 358 200 372 196 382"/>
+        <path class="ln" fill="none" stroke="var(--heart)" stroke-width="3" stroke-linecap="round" d="M204 222 C180 206 146 206 118 222"/>
+        <path class="ln" fill="none" stroke="var(--head)" stroke-width="3" stroke-linecap="round" d="M90 238 C122 244 160 256 196 270"/>
+        <path class="ln" fill="none" stroke="var(--life)" stroke-width="3" stroke-linecap="round" d="M92 242 C96 280 104 320 126 362"/>
+        <path class="ln" fill="none" stroke="var(--fate)" stroke-width="2.5" stroke-linecap="round" d="M152 364 C150 320 152 284 148 236"/>
+        <path class="ln" fill="none" stroke="var(--sun)" stroke-width="2.5" stroke-linecap="round" d="M178 346 C178 306 180 270 176 236"/>
+      </svg>
     </div>
-    <div class="go"><button class="primary" id="start">Start scan</button></div>
-    <p class="status" id="homeStatus"></p>
-    <section class="history" id="history" hidden><h2>Past readings</h2><div id="historyList"></div></section>
-  </section>
+    <h1>Your hand, read.</h1>
+    <p>Hold up your palm. Watch your lines appear on screen, then receive a reading of every line, down to the finest ones.</p>
+  </div>
 
-  <section data-screen="camera" hidden>
-    <h2 id="camTitle"></h2>
-    <p class="lede" id="camText"></p>
-    <div class="cam" id="cam">
-      <video id="video" playsinline muted autoplay></video>
-      <canvas id="overlay"></canvas>
-      <div class="frame" id="frame"></div>
+  <div class="panel">
+    <div class="field"><div class="field-label">Tradition</div><div class="seg" id="tradition"></div></div>
+    <div class="field"><div class="field-label">Which hand</div><div class="seg" id="hand"></div></div>
+    <div class="field"><div class="field-label">Reading style</div><div class="seg" id="speed"></div></div>
+  </div>
+  <div class="cta"><button class="btn btn-gold btn-block" id="start">Begin your reading</button></div>
+  <p class="status" id="homeStatus"></p>
+
+  <section class="history" id="history" hidden><h2>Past readings</h2><div id="historyList"></div></section>
+  <p class="foot">For entertainment only. Palm readings are not predictions and are not medical, financial or life advice.<br>Your photos are used only for your reading and are never stored.<br><span id="ver"></span></p>
+</section>
+
+<section data-screen="camera" class="camera" id="cam" hidden>
+  <div id="frame" hidden></div>
+  <video id="video" playsinline muted autoplay></video>
+  <canvas id="overlay"></canvas>
+  <div class="cam-top">
+    <button class="icon-btn" id="camBack" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="t"><small id="camStep"></small><strong id="camTitle"></strong></div>
+    <span></span>
+    <div class="progress"><i id="camProgress" style="width:0"></i></div>
+  </div>
+  <div class="sheet">
+    <p class="hint" id="camText"></p>
+    <div class="chips" id="livebar"></div>
+    <p class="live-msg" id="liveMsg"></p>
+    <div class="controls">
+      <span></span>
+      <button class="shutter" id="shoot" aria-label="Take photo"></button>
+      <button class="text-btn" id="camSkip">Skip</button>
     </div>
-    <div class="livebar" id="livebar"></div>
-    <p class="big" id="liveMsg"></p>
-    <div class="actions"><button class="ghost" id="camBack">Back</button><button class="shutter" id="shoot" aria-label="Take photo"></button><button class="ghost" id="camSkip">Skip</button></div>
-  </section>
+  </div>
+</section>
 
-  <section data-screen="code" hidden>
-    <h2>Enter your access code</h2>
-    <p class="lede">This is the code you chose when setting up the app. You only need to enter it once on this phone.</p>
-    <form id="codeForm" class="choices"><input id="codeInput" autocomplete="off" style="min-height:48px;font-size:17px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><button class="primary" type="submit">Continue</button></form>
-  </section>
+<section data-screen="code" class="wrap" hidden>
+  <div class="brand">Palm</div>
+  <h2 style="margin-top:28px">Enter your access code</h2>
+  <p class="muted" style="margin-top:8px">The code you chose when setting up the app. You only need to enter it once on this phone.</p>
+  <form id="codeForm" class="code-form"><input id="codeInput" autocomplete="off" autocapitalize="off" placeholder="Access code" aria-label="Access code"><button class="btn btn-gold" type="submit">Continue</button></form>
+</section>
 
-  <section data-screen="reading" hidden>
-    <div class="stage has-photo" id="stage" aria-label="Your palm">
-      <img id="photo" alt="Your palm photo">
-      <svg id="lines" hidden aria-label="Detected palm lines"></svg>
-    </div>
-    <div class="viewbar"><button class="ghost" id="vLines" aria-pressed="true">Show detected lines</button></div>
-    <p class="status" id="status" role="status"></p>
-    <section id="result" hidden aria-live="polite"></section>
-    <div class="actions"><button class="primary" id="again" hidden>New reading</button></div>
-  </section>
+<section data-screen="reading" class="wrap" hidden>
+  <div class="brand">Palm</div>
+  <div class="photo" id="stage" aria-label="Your palm">
+    <img id="photo" alt="Your palm photo">
+    <svg id="lines" hidden aria-label="Detected palm lines"></svg>
+    <button class="toggle" id="vLines" aria-pressed="true">Hide lines</button>
+  </div>
+  <div class="loader" id="loader" hidden><div class="orbit"></div><p class="status" id="status" role="status"></p></div>
+  <section id="result" class="result" hidden aria-live="polite"></section>
+  <div class="actions"><button class="btn btn-gold" id="again" hidden>New reading</button></div>
+  <p class="disclaimer">For entertainment only. Not medical, financial or life advice.</p>
+</section>
 
-  <p class="disclaimer">For entertainment only. Palm readings are not predictions and are not medical, financial or life advice. Your photos are used only for the reading and are not stored.</p>
-</main>
 <script>
+
 {
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -211,7 +300,7 @@ function creases(ctx, w, h) {
   };
   const rad = Math.max(4, Math.round(Math.max(w, h) / 90));
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) v[y * w + x] = Math.max(0, Math.min(1, (boxMean(x, y, rad) - boxMean(x, y, 1) - 4) / 22));
-  return {w, h, g, v, brightness: sum / (w * h), sharp: sharpness(ctx, w, h)};
+  return {w, h, d, g, v, brightness: sum / (w * h), sharp: sharpness(ctx, w, h)};
 }
 // Usual areas of the main lines on a palm photo with fingers at the top and the thumb on the right
 // (mirrored when the thumb is on the left). dir: which way the line runs.
@@ -261,8 +350,10 @@ let step = 0, palm = null, closeups = [], sweep = [], stream = null, loop = 0, s
 function go(screen) {
   for (const el of document.querySelectorAll("[data-screen]")) el.hidden = el.dataset.screen !== screen;
   const on = screen === "camera" ? step : screen === "reading" ? STEPS.length : -1;
-  $("steps").hidden = on < 0;
-  $("steps").innerHTML = STEPS.map((_, k) => `<span class="${k <= on ? "on" : ""}"></span>`).join("");
+  if (screen === "camera") {
+    $("camStep").textContent = `Step ${step + 1} of ${STEPS.length}`;
+    $("camProgress").style.width = `${((step + 1) / STEPS.length) * 100}%`;
+  }
   if (screen !== "camera") stopCamera();
   window.scrollTo({top: 0});
 }
@@ -293,7 +384,8 @@ async function showStep(i) {
   else { $("camTitle").textContent = "360 hand scan"; $("camText").textContent = "Tap the button, then slowly turn your hand all the way round for 8 seconds: palm, little-finger edge, back, thumb side."; }
   $("camSkip").hidden = s.kind === "palm";
   $("frame").hidden = true;
-  $("livebar").innerHTML = ""; $("liveMsg").textContent = "";
+  $("livebar").innerHTML = ""; $("liveMsg").textContent = ""; $("liveMsg").classList.remove("good"); $("shoot").classList.remove("ready");
+  $("camStep").textContent = `Step ${i + 1} of ${STEPS.length}`; $("camProgress").style.width = `${((i + 1) / STEPS.length) * 100}%`;
   go("camera");
   if (await startCamera()) tick();
 }
@@ -343,6 +435,13 @@ function samplePath(P, step) {
 // the creases it finds, and "found" is the share of the guide that found one.
 function snap(m, samples, R) {
   const at = (x, y) => m.v[Math.min(m.h - 1, Math.max(0, Math.round(y))) * m.w + Math.min(m.w - 1, Math.max(0, Math.round(x)))];
+  // only count creases on skin, so background edges (walls, furniture) never turn a guide green
+  const skin = (x, y) => {
+    if (!m.d) return true;
+    const i = (Math.min(m.h - 1, Math.max(0, Math.round(y))) * m.w + Math.min(m.w - 1, Math.max(0, Math.round(x)))) * 4;
+    const r = m.d[i], g = m.d[i + 1], b = m.d[i + 2];
+    return r > 55 && r >= g && r > b && r - b > 12 && r - g < 110;
+  };
   const L = 4, offs = [];
   let found = 0;
   for (const [x, y, tx, ty] of samples) {
@@ -353,7 +452,7 @@ function snap(m, samples, R) {
       t /= 2 * L + 1;
       if (t > best) { best = t; bo = o; }
     }
-    if (best > 0.26) { found++; offs.push(bo); } else offs.push(null);
+    if (best > 0.26 && skin(x - ty * bo, y + tx * bo) && skin(x - ty * bo + tx * 3 * L, y + tx * bo + ty * 3 * L)) { found++; offs.push(bo); } else offs.push(null);
   }
   // fill gaps from neighbours, then smooth so the drawn line stays calm
   let lastO = 0; const filled = offs.map((o) => (o == null ? lastO : (lastO = o)));
@@ -365,6 +464,23 @@ const greenUntil = GUIDES.map(() => 0);
 const handCanvas = document.createElement("canvas"), hctx = handCanvas.getContext("2d", {willReadFrequently: true});
 let lastLm = null, lostAt = 0;
 
+// Crisp pill labels beside each line, nudged apart so they never overlap or leave the screen.
+function drawPills(ctx, labels, dpr) {
+  ctx.font = `600 ${12 * dpr}px Inter, system-ui, sans-serif`; ctx.textBaseline = "middle"; ctx.textAlign = "left";
+  const placed = [], H = 22 * dpr, pad = 9 * dpr, dot = 7 * dpr;
+  for (const l of labels) {
+    const w = ctx.measureText(l.text).width + pad * 2 + dot + 5 * dpr;
+    let x = Math.round(l.at[0] + 12 * dpr), y = Math.round(l.at[1] - H / 2);
+    x = Math.min(Math.max(6 * dpr, x), ctx.canvas.width - w - 6 * dpr);
+    for (let n = 0; n < 12 && placed.some((p) => x < p.x + p.w + 4 * dpr && p.x < x + w + 4 * dpr && y < p.y + H + 4 * dpr && p.y < y + H + 4 * dpr); n++) y += (n % 2 ? -1 : 1) * (n + 1) * (H + 4 * dpr);
+    y = Math.min(Math.max(6 * dpr, y), ctx.canvas.height - H - 6 * dpr);
+    placed.push({x, y, w});
+    ctx.fillStyle = "rgba(12,9,26,.82)"; ctx.beginPath(); ctx.roundRect(x, y, w, H, H / 2); ctx.fill();
+    ctx.strokeStyle = l.ok ? "rgba(74,222,128,.7)" : "rgba(255,255,255,.16)"; ctx.lineWidth = dpr; ctx.stroke();
+    ctx.fillStyle = l.ok ? "#4ade80" : l.color; ctx.beginPath(); ctx.arc(x + pad + dot / 2, y + H / 2, dot / 2, 0, 7); ctx.fill();
+    ctx.fillStyle = l.ok ? "#d5fbe2" : "#f4efff"; ctx.fillText(l.text, x + pad + dot + 5 * dpr, y + H / 2 + 0.5);
+  }
+}
 function palmTick(vid, view, now) {
   const {sx, sy, sw, sh} = view;
   let lm = null;
@@ -380,7 +496,7 @@ function palmTick(vid, view, now) {
   over.width = Math.round(box.width * dpr); over.height = Math.round(box.height * dpr);
   ctx.clearRect(0, 0, over.width, over.height);
   if (!lm) {
-    $("livebar").innerHTML = "";
+    $("livebar").innerHTML = ""; $("shoot").classList.remove("ready"); $("liveMsg").classList.remove("good");
     $("liveMsg").textContent = landmarker ? "Hold your open palm up to the camera." : lmLoading ? "Starting hand tracking…" : "Hand tracking isn't available on this phone. You can still take the photo.";
     return;
   }
@@ -397,7 +513,7 @@ function palmTick(vid, view, now) {
   const palmW = Math.hypot(lm[17][0] - lm[5][0], lm[17][1] - lm[5][1]) * k, R = Math.max(6, Math.round(palmW * 0.11));
   const toCrop = ([x, y]) => [(x - x0) * k, (y - y0) * k];
   const toView = ([x, y]) => [((x / k + x0 - sx) / sw) * over.width, ((y / k + y0 - sy) / sh) * over.height];
-  const ok = [];
+  const ok = [], labels = [];
   GUIDES.forEach(([name, color, pts], i) => {
     const {frac, path} = snap(m, samplePath(pts.map(([u, v]) => toCrop(P(u, v))), 4), R);
     if (!tip && frac >= (i >= 3 ? 0.55 : 0.42)) greenUntil[i] = now + 900; // stays green briefly so it doesn't flicker
@@ -405,18 +521,17 @@ function palmTick(vid, view, now) {
     const V = (ok[i] ? path : pts.map(([u, v]) => toCrop(P(u, v)))).map(toView);
     ctx.save();
     ctx.lineCap = "round"; ctx.lineJoin = "round";
-    ctx.lineWidth = (ok[i] ? 6 : 4) * dpr; ctx.strokeStyle = ok[i] ? "#3ddc84" : color;
+    ctx.lineWidth = (ok[i] ? 6 : 4) * dpr; ctx.strokeStyle = ok[i] ? "#4ade80" : color;
     ctx.globalAlpha = ok[i] ? 0.95 : 0.8; ctx.setLineDash(ok[i] ? [] : [9 * dpr, 7 * dpr]);
     ctx.beginPath(); V.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
-    ctx.setLineDash([]); ctx.globalAlpha = 1;
-    ctx.font = `600 ${12 * dpr}px Karla, sans-serif`; ctx.textAlign = "center";
-    ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(20,12,40,.8)"; ctx.fillStyle = ok[i] ? "#3ddc84" : color;
-    const [lx, ly] = V[V.length - 1], label = (ok[i] ? "✓ " : "") + name;
-    ctx.strokeText(label, lx, ly + 15 * dpr); ctx.fillText(label, lx, ly + 15 * dpr);
     ctx.restore();
+    labels.push({text: name.replace(" line", ""), ok: ok[i], color, at: V[Math.floor(V.length / 2)]});
   });
+  drawPills(ctx, labels, dpr);
   const main = ok.slice(0, 3).filter(Boolean).length;
-  $("livebar").innerHTML = GUIDES.map(([n, c], i) => `<span><i class="dot" style="background:${ok[i] ? "#3ddc84" : c}"></i>${n}${ok[i] ? " ✓" : ""}</span>`).join("");
+  $("livebar").innerHTML = GUIDES.map(([n, c], i) => `<span class="chip${ok[i] ? " ok" : ""}"><i style="background:${ok[i] ? "#4ade80" : c}"></i>${n.replace(" line", "")}</span>`).join("");
+  $("shoot").classList.toggle("ready", main === 3);
+  $("liveMsg").classList.toggle("good", main === 3 && !tip);
   $("liveMsg").textContent = tip || (main === 3 ? "Life, head and heart lines found. Take the photo!" : `${main} of 3 main lines found. Hold still, palm flat, with light from one side.`);
 }
 
@@ -444,6 +559,7 @@ function tick(t = 0) {
     let strong = 0; for (let i = 0; i < m.v.length; i++) if (m.v[i] > 0.5) strong++;
     const ok = !tip && strong / m.v.length > 0.02;
     colorAt = () => (ok ? GREEN : RED);
+    $("shoot").classList.toggle("ready", ok); $("liveMsg").classList.toggle("good", ok);
     $("liveMsg").textContent = tip || (ok ? "Fine lines readable. Take the photo!" : "Not clear yet: move a little closer or angle the light.");
   }
   drawOverlay(m, colorAt);
@@ -512,20 +628,22 @@ $("again").onclick = () => go("home");
 
 // ---- Reading (server does the AI part) ----
 const list = (a) => Array.isArray(a) ? a : [];
+function lineColor(name) {
+  const n = String(name || "").toLowerCase();
+  return n.includes("life") ? "#7fd69a" : n.includes("head") ? "#f5a86b" : n.includes("heart") ? "#ef7fb4" : n.includes("fate") ? "#8b9cf0" : n.includes("sun") || n.includes("apollo") ? "#f3dc72" : "#c4b5fd";
+}
 function lineCard(l) {
   const hidden = l.visibility === "not_visible";
-  return `<div class="card"><div class="row"><h3>${esc(l.name)}</h3><span class="badge${hidden ? " dim" : ""}">${esc(VIS[l.visibility] || l.visibility)}</span></div>${hidden ? "" : `<p class="obs">${esc(l.observation)}</p>`}<p>${esc(l.meaning)}</p></div>`;
+  return `<div class="card" style="--accent:${lineColor(l.name)}"><div class="row"><h3>${esc(l.name)}</h3><span class="badge${hidden ? " dim" : ""}">${esc(VIS[l.visibility] || l.visibility)}</span></div>${hidden ? "" : `<p class="obs">${esc(l.observation)}</p>`}<p>${esc(l.meaning)}</p></div>`;
 }
-function section(title, items) { return items ? `<h2>${title}</h2>${items}` : ""; }
+function section(title, items) { return items ? `<section class="sec"><div class="sec-head"><h2>${title}</h2></div>${items}</section>` : ""; }
 function render(r, scroll = true) {
   drawLines(r);
   const shape = r.hand_shape || {};
   const el = shape.element && shape.element !== "unknown" ? shape.element[0].toUpperCase() + shape.element.slice(1) : "";
   $("result").innerHTML =
-    `<h2>Your reading</h2>` +
-    (r.first && !r.summary ? `<div class="card summary"><h3>First glance</h3><p>${esc(r.first)}</p><p class="obs">The full reading is on its way…</p></div>` : "") +
-    (r.retake_advice ? `<p class="obs">Tip for next time: ${esc(r.retake_advice)}</p><br>` : "") +
-    (r.summary ? `<div class="card summary"><p>${esc(r.summary)}</p></div>` : "") +
+    (r.retake_advice ? `<p class="tip">Tip for next time: ${esc(r.retake_advice)}</p>` : "") +
+    (r.summary ? `<div class="summary"><span class="eyebrow">Your reading</span><p>${esc(r.summary)}</p></div>` : "") +
     (el ? section(`Hand shape: ${esc(el)}`, `<div class="card"><p>${esc(shape.meaning)}</p></div>`) : "") +
     section("Fingers and thumb", list(r.fingers).map((f) => `<div class="card"><h3>${esc(f.feature)}</h3><p>${esc(f.meaning)}</p></div>`).join("")) +
     section("Major lines", list(r.major_lines).map(lineCard).join("")) +
@@ -551,14 +669,14 @@ function drawLines(r) {
     const pts = l.path.map((p) => [Math.max(0, Math.min(1000, Number(p[0]) || 0)), Math.max(0, Math.min(1000, Number(p[1]) || 0)) * H / 1000]);
     const d = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(0)} ${p[1].toFixed(0)}`).join(" ");
     const mid = pts[Math.floor(pts.length / 2)];
-    const c = LINE_COLORS[kind];
-    return `<path d="${d}" fill="none" stroke="${c}" stroke-width="${kind === "major" ? 7 : 4}" stroke-linecap="round" stroke-linejoin="round" opacity=".9" ${l.visibility === "faint" ? 'stroke-dasharray="14 10"' : ""}/>` +
-      `<text x="${mid[0].toFixed(0)}" y="${(mid[1] - 12).toFixed(0)}" fill="${c}" text-anchor="middle">${esc(l.name)}</text>`;
+    const c = lineColor(l.name);
+    return `<path d="${d}" fill="none" stroke="${c}" stroke-width="${kind === "major" ? 6 : 3.5}" stroke-linecap="round" stroke-linejoin="round" opacity=".9" ${l.visibility === "faint" ? 'stroke-dasharray="14 10"' : ""}/>` +
+      "";
   }).join("");
   svg.hidden = !items.length || $("vLines").getAttribute("aria-pressed") !== "true";
 }
 
-$("vLines").onclick = () => { const on = $("vLines").getAttribute("aria-pressed") !== "true"; $("vLines").setAttribute("aria-pressed", String(on)); $("lines").hidden = !on || !$("lines").innerHTML; };
+$("vLines").onclick = () => { const on = $("vLines").getAttribute("aria-pressed") !== "true"; $("vLines").setAttribute("aria-pressed", String(on)); $("lines").hidden = !on || !$("lines").innerHTML; $("vLines").textContent = on ? "Hide lines" : "Show lines"; };
 
 async function read() {
   go("reading");
@@ -567,6 +685,7 @@ async function read() {
   await new Promise((r) => ($("photo").complete ? r() : ($("photo").onload = r)));
   $("stage").style.aspectRatio = `${$("photo").naturalWidth} / ${$("photo").naturalHeight}`;
   let i = 0; $("status").classList.remove("error"); $("status").textContent = LOADING[0];
+  $("loader").hidden = false; $("loader").querySelector(".orbit").hidden = false;
   const ticker = setInterval(() => ($("status").textContent = LOADING[++i % LOADING.length]), 4000);
   const body = new FormData();
   body.append("tradition", settings.tradition);
@@ -581,12 +700,12 @@ async function read() {
     if (res.status === 401) { clearInterval(ticker); go("code"); return; }
     if (!res.ok || !r) throw new Error(r?.error || "Something went wrong. Please try again.");
     if (r.is_readable_palm === false) throw new Error("Let's try another photo. " + (r.retake_advice || ""));
-    $("status").textContent = "";
+    $("status").textContent = ""; $("loader").hidden = true;
     history = [{at: new Date().toISOString(), tradition: settings.tradition, r}, ...history].slice(0, 20);
     store.set("palm.history", history);
     render(r); renderHistory();
   } catch (e) {
-    $("status").textContent = e.message; $("status").classList.add("error");
+    $("status").textContent = e.message; $("status").classList.add("error"); $("loader").querySelector(".orbit").hidden = true;
   } finally {
     clearInterval(ticker); $("again").hidden = false;
   }
@@ -598,12 +717,15 @@ function renderHistory() {
 $("historyList").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
   const h = history[Number(b.dataset.i)];
-  go("reading"); $("stage").hidden = true; $("again").hidden = false; $("status").textContent = "";
+  go("reading"); $("stage").hidden = true; $("again").hidden = false; $("status").textContent = ""; $("loader").hidden = true;
   render({...h.r, major_lines: list(h.r.major_lines).map(({path, ...l}) => l), minor_lines: list(h.r.minor_lines).map(({path, ...l}) => l)});
 };
 $("codeForm").onsubmit = (e) => { e.preventDefault(); store.set("palm.code", $("codeInput").value.trim()); read(); };
 renderHistory();
+$("ver").textContent = "Version 2.0";
 }
+
+
 </script>
 </body>
 </html>
