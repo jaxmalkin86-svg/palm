@@ -27,7 +27,7 @@ app.get("/health", (_req, res) => {
 const fields = upload.fields([
   { name: "photo", maxCount: 1 },
   { name: "sweep", maxCount: 24 },
-  { name: "closeup", maxCount: 5 },
+  { name: "closeup", maxCount: 10 },
 ]);
 
 // Normalise every image: honour rotation, cap the size, and drop EXIF (including GPS).
@@ -63,6 +63,7 @@ app.post("/reading", (req, res, next) => {
       speed: Speed.catch("fast").parse(req.body?.speed),
       tradition: Tradition.catch("western").parse(req.body?.tradition),
       handRole: HandRole.catch("unknown").parse(req.body?.handRole),
+      traced: parseTraced(req.body?.traced),
     });
     res.json(reading);
   } catch (err) {
@@ -82,3 +83,21 @@ app.post("/reading", (req, res, next) => {
 
 const port = Number(process.env.PORT ?? 8787);
 app.listen(port, () => console.log(`Palm reading server on http://localhost:${port}`));
+
+// Lines traced live on the phone: keep only well-formed, small data.
+function parseTraced(raw: unknown) {
+  try {
+    const data = JSON.parse(String(raw ?? "[]"));
+    if (!Array.isArray(data)) return [];
+    return data.slice(0, 8).flatMap((t) => {
+      const name = String(t?.name ?? "").slice(0, 40);
+      const path = Array.isArray(t?.path)
+        ? t.path.slice(0, 40).map((p: unknown) => (Array.isArray(p) ? [Number(p[0]), Number(p[1])] : [NaN, NaN]))
+        : [];
+      const ok = path.filter(([x, y]: number[]) => Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= 1000 && y >= 0 && y <= 1000);
+      return name && ok.length >= 2 ? [{ name, path: ok as [number, number][] }] : [];
+    });
+  } catch {
+    return [];
+  }
+}

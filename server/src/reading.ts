@@ -12,6 +12,8 @@ export type ReadingOptions = {
   tradition: z.infer<typeof Tradition>;
   handRole: z.infer<typeof HandRole>;
   speed: z.infer<typeof Speed>;
+  /** Lines the phone traced live on the palm, as points (0-1000) on the first image. */
+  traced?: { name: string; path: [number, number][] }[];
 };
 
 const Visibility = z.enum(["clear", "faint", "not_visible"]);
@@ -117,6 +119,11 @@ export async function readPalm(palm: Buffer, closeups: LabeledImage[], views: La
   const scanNote = views.length
     ? " After the palm close-up are frames from a scan of the hand turning: use them for hand shape, fingers, thumb, knuckles, mounts and the lines on the edges of the hand (relationship lines, travel lines). Read fine palm lines from the close-up."
     : "";
+  const tracedNote = options.traced?.length
+    ? ` While I scanned, the app traced these creases on the first image (x,y from 0 to 1000): ${options.traced
+        .map((t) => `${t.name}: ${t.path.map(([x, y]) => `${Math.round(x)},${Math.round(y)}`).join(" ")}`)
+        .join("; ")}. Use them as a guide to where each line runs, but trust what you see in the photos.`
+    : "";
   const response = await client.beta.messages.parse({
     model: "claude-opus-5-5",
     max_tokens: 16000,
@@ -135,7 +142,7 @@ export async function readPalm(palm: Buffer, closeups: LabeledImage[], views: La
           ...viewBlocks,
           {
             type: "text",
-            text: `Please read my palm using the ${TRADITION_LABEL[options.tradition]} tradition. ${HAND_LABEL[options.handRole]}${closeupNote}${scanNote}`.trim(),
+            text: `Please read my palm using the ${TRADITION_LABEL[options.tradition]} tradition. ${HAND_LABEL[options.handRole]}${closeupNote}${scanNote}${tracedNote}`.trim(),
           },
         ],
       },
