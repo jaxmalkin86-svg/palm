@@ -288,7 +288,7 @@ async function showStep(i) {
   step = i;
   if (i >= STEPS.length) { read(); return; }
   const s = STEPS[i];
-  if (s.kind === "palm") { $("camTitle").textContent = "Whole palm"; $("camText").textContent = "Hand flat, fingers together, filling the dashed frame. Wait for green lines, then tap the button."; }
+  if (s.kind === "palm") { $("camTitle").textContent = "Whole palm"; $("camText").textContent = "Hold your palm up to the camera, fingers together, filling the dashed frame. Line your hand up with the coloured guide lines; each turns green when your real line matches it."; }
   else if (s.kind === "closeup") { const [n, w] = REGIONS[s.i]; $("camTitle").textContent = `Close-up ${s.i + 1} of ${REGIONS.length}: ${n}`; $("camText").textContent = `Hold the phone about 10 cm away so the ${w} fill the screen.`; }
   else { $("camTitle").textContent = "360 hand scan"; $("camText").textContent = "Tap the button, then slowly turn your hand all the way round for 8 seconds: palm, little-finger edge, back, thumb side."; }
   $("camSkip").hidden = s.kind === "palm";
@@ -296,6 +296,59 @@ async function showStep(i) {
   $("livebar").innerHTML = ""; $("liveMsg").textContent = "";
   go("camera");
   if (await startCamera()) tick();
+}
+
+// Guide lines, like a palmistry chart, for a palm facing the camera with the thumb on the LEFT
+// (mirrored when the thumb is on the right). Points are fractions of the camera view.
+const GUIDES = [
+  ["Life line", "#7fcf8f", [[0.30, 0.47], [0.44, 0.52], [0.55, 0.61], [0.55, 0.73], [0.43, 0.85]]],
+  ["Head line", "#f4a46a", [[0.28, 0.45], [0.41, 0.47], [0.58, 0.53], [0.85, 0.61]]],
+  ["Heart line", "#e86aa8", [[0.44, 0.40], [0.58, 0.47], [0.71, 0.51], [0.84, 0.54]]],
+  ["Fate line", "#7a8ee0", [[0.58, 0.58], [0.61, 0.68], [0.63, 0.82]]],
+  ["Sun line", "#f2dc6b", [[0.70, 0.62], [0.70, 0.83]]],
+];
+// Points every few pixels along a guide, each with its direction (unit tangent).
+function guideSamples(pts, m, mirror) {
+  const P = pts.map(([x, y]) => [(mirror ? 1 - x : x) * m.w, y * m.h]), out = [];
+  for (let i = 0; i < P.length - 1; i++) {
+    const [ax, ay] = P[i], [bx, by] = P[i + 1], len = Math.hypot(bx - ax, by - ay), n = Math.max(2, Math.round(len / 6));
+    for (let k = 0; k < n; k++) out.push([ax + (bx - ax) * k / n, ay + (by - ay) * k / n, (bx - ax) / len, (by - ay) / len]);
+  }
+  return out;
+}
+// A guide "lines up" when a real crease runs alongside it: for each point, look a short way
+// either side of the guide for a crease running in the same direction.
+function lineUp(m, samples) {
+  const at = (x, y) => m.v[Math.min(m.h - 1, Math.max(0, Math.round(y))) * m.w + Math.min(m.w - 1, Math.max(0, Math.round(x)))];
+  const R = Math.round(Math.min(m.w, m.h) * 0.04), L = 5;
+  let hit = 0;
+  for (const [x, y, tx, ty] of samples) {
+    for (let o = -R; o <= R; o++) {
+      const cx = x - ty * o, cy = y + tx * o; let t = 0;
+      for (let k = -L; k <= L; k++) t += at(cx + tx * k, cy + ty * k);
+      if (t / (2 * L + 1) > 0.33) { hit++; break; }
+    }
+  }
+  return samples.length ? hit / samples.length : 0;
+}
+function drawGuides(m, mirror, ok) {
+  const ctx = over.getContext("2d"), sc = m.w / 300;
+  GUIDES.forEach(([name, color, pts], i) => {
+    const P = pts.map(([x, y]) => [(mirror ? 1 - x : x) * m.w, y * m.h]);
+    ctx.save();
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.lineWidth = (ok[i] ? 6 : 4) * sc;
+    ctx.strokeStyle = ok[i] ? "#3ddc84" : color;
+    ctx.globalAlpha = ok[i] ? 0.95 : 0.75;
+    ctx.setLineDash(ok[i] ? [] : [10 * sc, 8 * sc]);
+    ctx.beginPath(); P.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    ctx.font = `600 ${11 * sc}px Karla, sans-serif`; ctx.textAlign = "center";
+    ctx.lineWidth = 3 * sc; ctx.strokeStyle = "rgba(20,12,40,.8)"; ctx.fillStyle = ok[i] ? "#3ddc84" : color;
+    const [lx, ly] = P[P.length - 1], label = (ok[i] ? "✓ " : "") + name;
+    ctx.strokeText(label, lx, ly + 14 * sc); ctx.fillText(label, lx, ly + 14 * sc);
+    ctx.restore();
+  });
 }
 
 // The live overlay: about 8 times a second, analyse a small copy of the camera frame.
@@ -318,13 +371,19 @@ function tick(t = 0) {
   const m = creases(sctx, small.width, small.height), tip = tipFor(m);
   let colorAt, okCount = 0;
   if (s.kind === "palm") {
-    const score = (mirror) => ZONES.map((z) => coverage(m, zoneBox(z, m, mirror), z[5]));
+    // Try the guides both ways round (left or right hand) and keep the better fit.
+    const score = (mirror) => GUIDES.map(([, , pts]) => lineUp(m, guideSamples(pts, m, mirror)));
     const a = score(false), b = score(true), mirror = b.reduce((x, y) => x + y) > a.reduce((x, y) => x + y);
-    const ok = (mirror ? b : a).map((c) => c >= 0.6 && !tip), boxes = ZONES.map((z) => zoneBox(z, m, mirror));
-    okCount = ok.filter(Boolean).length;
-    colorAt = (x, y) => { const k = boxes.findIndex(([x0, x1, y0, y1]) => x >= x0 && x < x1 && y >= y0 && y < y1); return k < 0 ? null : ok[k] ? GREEN : RED; };
-    $("livebar").innerHTML = ZONES.map((z, i) => `<span><i class="dot" style="background:${ok[i] ? "#3ddc84" : "#ff4d4d"}"></i>${z[0]}</span>`).join("");
-    $("liveMsg").textContent = tip || (okCount === ZONES.length ? "All main lines readable. Take the photo!" : `${okCount} of ${ZONES.length} lines readable. Flatten your hand or angle the light.` + (okCount === 3 && !ok[3] ? " (A missing fate line is normal.)" : ""));
+    // Fate and sun guides sit close to the life line, so they need a stronger match.
+    const ok = (mirror ? b : a).map((c, i) => c >= (i >= 3 ? 0.7 : 0.55) && !tip);
+    okCount = ok.slice(0, 3).filter(Boolean).length;
+    drawOverlay(m, () => [255, 255, 255]);
+    drawGuides(m, mirror, ok);
+    $("livebar").innerHTML = GUIDES.map(([n, c], i) => `<span><i class="dot" style="background:${ok[i] ? "#3ddc84" : c}"></i>${n}${ok[i] ? " ✓" : ""}</span>`).join("");
+    $("liveMsg").textContent = tip || (okCount === 3
+      ? "Life, head and heart lines line up. Take the photo!"
+      : "Move your hand until the guide lines turn green: fill the dashed frame, fingers together.") + (!tip ? " Fate and sun lines are often faint or missing, so they may stay coloured." : "");
+    return;
   } else {
     let strong = 0; for (let i = 0; i < m.v.length; i++) if (m.v[i] > 0.5) strong++;
     const ok = !tip && strong / m.v.length > 0.02;
@@ -342,7 +401,7 @@ function drawOverlay(m, colorAt) {
     const i = y * m.w + x, v = m.v[i];
     if (v < 0.35) continue;
     const c = colorAt(x, y); if (!c) continue;
-    d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = Math.min(255, v * 300);
+    d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = Math.min(255, v * (c[0] === 255 && c[1] === 255 ? 140 : 300));
   }
   ctx.putImageData(img, 0, 0);
 }
