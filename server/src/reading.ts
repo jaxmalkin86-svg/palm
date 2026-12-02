@@ -58,7 +58,7 @@ export const PalmReading = z.object({
   minor_lines: z
     .array(LineReading)
     .describe(
-      "Fine lines: sun (Apollo), Mercury, girdle of Venus, relationship lines, travel lines, intuition line, ring of Solomon, line of Mars, worry/stress lines, bracelets (rascettes), and any others seen. Do not read children lines.",
+      "Fine lines: sun (Apollo), Mercury, girdle of Venus, relationship lines, travel lines, intuition line, ring of Solomon, line of Mars, worry/stress lines, bracelets (rascettes), children lines, and any others seen. For relationship (marriage) lines, say how many clear and short lines you see, the traditional timing and the shape reading. For children lines, the traditional count.",
     ),
   mounts: z.array(
     z.object({
@@ -92,7 +92,8 @@ Tradition and hand:
 
 Tone and safety (these override any traditional meaning in the reference):
 - Warm, insightful, encouraging, written to "you". Specific to this palm, not generic horoscope text. Phrase meanings as tendencies ("traditionally read as", "suggests"), not certainties.
-- This is for entertainment. Never predict death, lifespan, illness, medical conditions, pregnancy, children, divorce or financial outcomes. Read the life line as vitality and approach to life, never length of life. Read the Mercury (health) line only for business and communication. Reframe or skip traditional readings that predict misfortune (for example a star on Saturn, or crosses ending the fate line).
+- Marriage and children: read relationship (marriage) lines and children lines using the "Marriage, relationships and children" section of the reference: how many clear lines (unions) and short lines (affections), the traditional age timing (name the method, e.g. Benham's), the meaning of each line's shape, and the traditional children count. Always word these as what the tradition reads ("Cheiro reads this as", "traditionally this is read as"), never as a certainty, and only from lines you can actually see. Give separation readings gently, as the tradition's view, never as a prediction of divorce.
+- This is for entertainment. Never predict death, lifespan, illness, medical conditions or pregnancy, and never read a partner's or a child's death, widowhood, or a child's health (skip "delicate children" readings). No financial predictions beyond the tradition's own wording ("a partner of note" is fine). Read the life line as vitality and approach to life, never length of life. Read the Mercury (health) line only for business and communication. Reframe or skip traditional readings that predict misfortune (for example a star on Saturn, or crosses ending the fate line).
 - If you see a single transverse crease (simian line), describe it only in traditional character terms. Never suggest any palm feature is a medical sign.
 - Do not comment on the person's identity, skin, age, or anything beyond the palm reading.`;
 

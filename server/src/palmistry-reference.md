@@ -185,11 +185,11 @@ Most often on sensitive, line-rich hands (Benham)
 Marriage / relationship lines (Lines of Affection, Union)
 Short horizontal lines on the outer edge, between Heart line and little-finger base
 Significant close relationships. Clear and straight = happy bond; forked end = distance or separation; island = troubled period; upturn to Sun line = partner of note (Cheiro)
-Number of lines is not a count of marriages in Benham's reading. Avoid predicting divorce
+Clear, long lines count as marriages or major unions; short ones as affections. See the Marriage, relationships and children section
 Children lines
 Tiny vertical lines rising from a relationship line
 Cheiro: broad = sons, fine = daughters
-Weakest-evidence tradition. Recommend the app skip this
+Read with the rules in the Marriage, relationships and children section
 Travel lines
 Horizontal lines on the outer edge of the Mount of Luna, or branches from the Life line toward Luna
 Journeys, restlessness, moves abroad. Indian: Via Lactea, "fortunate journeys"
@@ -389,3 +389,55 @@ Character analysis first (Benham's "scientific" approach)
 Prognostication, used alongside the horoscope
 Health, wealth and social status, as part of physiognomy
 Also unresolved inside the Western tradition: whether a broken Life line is a crisis or just a change, and whether the number of relationship lines means anything. Cheiro and Benham give very different weight to both.
+
+## Marriage, relationships and children
+
+The classic readers do read marriages and children from the hand, but they disagree on whether you can simply count lines: Cheiro and Perin count only long, clear lines as marriages, while Benham says each line is a "strong attachment", not necessarily a marriage. The engine should count clear lines as marriages or major unions and treat short ones as affections.
+
+Marriage lines: where and how many
+- Location: short horizontal lines on the outer edge of the palm, between the Heart line and the base of the little finger (the side of the Mount of Mercury).
+- What counts as a marriage: only long, well-defined lines that run in from the edge onto the mount (Cheiro, Perin). Short lines = deep affection, or a marriage considered but never entered (Cheiro).
+- Benham's reading: count the lines to get "the number of strong attachments". The deepest line is the most important union, the highest line is the most recent, and lower lines are earlier.
+- Perin: the number of marriages is confirmed by lines that run alongside the Life line, not only by lines on the edge.
+- Cheiro: fine influence lines that join the Fate line mark people who change your destiny; a strong one joining the Fate line, together with a clear marriage line, marks the marriage.
+
+Timing (age at marriage)
+| Source | Method | 
+| Cheiro | Closer to the Heart line = earlier in life. Also date it from where an influence line joins the Fate line | 
+| Benham | Measure from the Heart line (bottom) to the top of the Mercury mount. Midpoint = age 36; top = about age 70 | 
+| Perin | Near the Heart line = about 16 to 21; midway = about 28; high on the mount = not before 35 | 
+
+Marriage line shapes
+| Shape | Cheiro | Benham / Perin | 
+| Long, straight, clear, unbroken | Happy marriage | Lasting, constant affection | 
+| Deep at start, thinning out |  | Affection fading (Benham) | 
+| Thin at start, getting stronger |  | Affection growing (Benham) | 
+| Island at the start | Marriage delayed |  | 
+| Island in the middle or at the end | Trouble, at the end separation | Unhappiness during that union (Benham) | 
+| Line made of islands or chained | A warning against marrying | Never enough affection to marry (Benham) | 
+| Fork at the start |  | Unusually strong affection (Benham) | 
+| Fork at the end | Living apart; a deeper fork toward the palm = divorce | Interference in the marriage, "not always divorce" (Benham). Wide fork = serious estrangement | 
+| Curves down toward the Heart line | Outlives the partner | Sorrows and disappointments (Benham) | 
+| Curves up toward the little finger | Unlikely to marry | Curving high on Mercury = never marries (Perin) | 
+| Rising branches |  | The union lifts you up (Benham) | 
+| Joins or rises to the Sun line | Marries someone wealthy or distinguished | Famous spouse (Perin) | 
+| Bends down and cuts the Sun line | Loses position through the marriage |  | 
+| Parallel "sister" line beside it |  | Affection grows after the wedding (Perin) | 
+| Fine line just above it | An influence entering after marriage |  | 
+| Influence line from the Mount of Luna | Meets the partner while travelling or away from home |  | 
+| Influence line runs beside the Fate line but never joins | An obstacle prevents the marriage |  | 
+| Many fine lines on Venus parallel to the Life line | "Cannot live without love", many affairs |  | 
+
+Children lines
+| Rule | Source | 
+| Small vertical lines rising from the end of a marriage line; count them for the number of children | Cheiro, Perin | 
+| Broad, deep lines = sons; fine, narrow lines = daughters | Cheiro, Perin | 
+| Straight, clear lines = healthy children; faint, wavy or crooked = delicate children | Cheiro, Perin | 
+| One line longer and clearer than the rest = one child who will stand out | Perin | 
+| A square on a children line = that child is protected from danger | Perin | 
+| A first bracelet arching up into the palm, with a flat Mount of Venus = few or no children | Cheiro | 
+| A fish at the base of the palm, or barleycorn marks under two fingers = many children | Dale (Indian); 1676 Jain manuscript | 
+| Small lines on the middle section of the index finger = many children | 1676 Jain manuscript | 
+| Vertical lines on the Mount of Venus near the thumb joint are also read as children in Indian practice | General knowledge, not confirmed in a source opened | 
+
+Perin also reads an island at the end of a children line as a child's death and a black spot on a marriage line as widowhood; Cheiro reads partner death and illness from line curves. These are in the sources but are the readings most likely to upset users, so the engine should hold them back.
