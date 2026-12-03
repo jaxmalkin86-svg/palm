@@ -26,7 +26,7 @@ app.get("/health", (_req, res) => {
   const k = findApiKey();
   res.json({
     ok: true,
-    version: "2.3",
+    version: "2.4",
     ai_key_set: Boolean(k),
     ai_key_from: k?.from ?? null,
     ai_key_looks_right: k ? k.key.startsWith("sk-ant-") : false,
